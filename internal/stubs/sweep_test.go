@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mvm-sh/mvm/internal/runtype"
+	"github.com/cogentcore/mvm/internal/runtype"
 )
 
 // fillRetirableS1 reserves a synth type over layout with one S1 method

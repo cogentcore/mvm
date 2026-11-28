@@ -1,6 +1,6 @@
 package derive
 
-import "github.com/mvm-sh/mvm/mtype"
+import "github.com/cogentcore/mvm/mtype"
 
 // Owner records the *mtype.Type keys one interpreter adds to the
 // process-global caches below (reservations, derived types, synth

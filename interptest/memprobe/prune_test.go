@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mvm-sh/mvm/internal/derive"
-	"github.com/mvm-sh/mvm/interp"
-	"github.com/mvm-sh/mvm/lang/golang"
-	"github.com/mvm-sh/mvm/stdlib"
+	"github.com/cogentcore/mvm/internal/derive"
+	"github.com/cogentcore/mvm/interp"
+	"github.com/cogentcore/mvm/lang/golang"
+	"github.com/cogentcore/mvm/stdlib"
 )
 
 type cacheSizes struct{ reservations, derived, synthIfaces int }

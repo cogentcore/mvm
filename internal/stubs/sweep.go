@@ -17,7 +17,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/mvm-sh/mvm/internal/runtype"
+	"github.com/cogentcore/mvm/internal/runtype"
 )
 
 // A retired slot (Interp.CloseAndRelease) may serve any method once nothing

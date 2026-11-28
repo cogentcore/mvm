@@ -1,6 +1,6 @@
 package comp
 
-import "github.com/mvm-sh/mvm/mtype"
+import "github.com/cogentcore/mvm/mtype"
 
 // OwnedTypes returns every *mtype.Type reachable from this compiler's symbol
 // table and type tables, through every link a type has to another (element,
