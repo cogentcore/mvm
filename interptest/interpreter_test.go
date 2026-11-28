@@ -3655,6 +3655,25 @@ p := (*MyInt)(&x)
 	})
 }
 
+// An arithmetic operator on operands whose type does not support it must be a
+// compile error, as in gc, not a compiler panic: interface operands reached
+// numericOp and panicked "numericOp: non-numeric kind interface" (a
+// tensor.Tensor variable multiplied by a number in a Cogent Lab notebook).
+func TestArithNonNumeric(t *testing.T) {
+	run(t, []etest{
+		{n: "iface_mul_const", src: `import "fmt"; var x fmt.Stringer; y := x * 2; y`, err: "invalid operation: operator * not defined on x (variable of interface type fmt.Stringer)"},
+		{n: "const_mul_iface", src: `import "fmt"; var x fmt.Stringer; y := 2 * x; y`, err: "invalid operation: operator * not defined on x (variable of interface type fmt.Stringer)"},
+		{n: "iface_in_func", src: `func f(a any, b any) any { return a + b }; f(1, 2)`, err: "invalid operation: operator + not defined on a (variable of interface type"},
+		{n: "struct_add", src: `type P struct{ X int }; func f() P { var a, b P; return a + b }; f()`, err: "invalid operation: operator + not defined on a (variable of type"},
+		{n: "string_sub", src: `func f(a, b string) string { return a - b }; f("x", "y")`, err: "invalid operation: operator - not defined on a (variable of type string)"},
+		{n: "slice_quo", src: `func f(a []int) []int { return a / a }; f(nil)`, err: "invalid operation: operator / not defined on a (variable of type"},
+		{n: "ptr_rem", src: `func f(a *int) *int { return a % a }; f(nil)`, err: "invalid operation: operator % not defined on a (variable of type"},
+		// Still valid: + on strings, numeric ops.
+		{n: "string_add", src: `func f(a, b string) string { return a + b }; f("x", "y")`, res: "xy"},
+		{n: "float_mul", src: `func f(a float64) float64 { return a * 2 }; f(1.5)`, res: "3"},
+	})
+}
+
 func TestArithTypedInt(t *testing.T) {
 	run(t, []etest{
 		{n: "int8_add", src: "var a, b int8 = 100, 20; a + b", res: "120"},
