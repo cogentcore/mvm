@@ -14,6 +14,12 @@ programs.
 > and the embedding API will still change. Pin a commit if you depend
 > on it.
 
+> **This is the Cogent Core fork of [mvm-sh/mvm](https://github.com/mvm-sh/mvm).**
+> The `cogentcore` branch, with the module renamed to
+> `github.com/cogentcore/mvm`, is the one to depend on. `main` mirrors
+> upstream. See [CONTRIBUTING.md](CONTRIBUTING.md#branches-of-this-fork)
+> for how the branches fit together.
+
 Want to kick the tires without installing anything?
 Try it in the browser at the [mvm playground](https://mvm.sh/playground).
 

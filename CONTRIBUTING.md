@@ -1,5 +1,68 @@
 # Contributing
 
+## Branches of this fork
+
+This repository, github.com/cogentcore/mvm, is a fork of
+[mvm-sh/mvm](https://github.com/mvm-sh/mvm). Its branches:
+
+- `main` mirrors upstream mvm-sh/mvm and carries no fork changes. Update
+  it only by fast-forwarding to `upstream/main`.
+- Feature and fix branches (for example `goscript`) start from `main` and
+  keep the upstream module path, `github.com/mvm-sh/mvm`. That way any of
+  them can be offered upstream as a pull request, and they merge cleanly
+  with upstream changes.
+- `christmas-island` holds what we take from the
+  [christmas-island/mvm](https://github.com/christmas-island/mvm) fork,
+  another downstream fork of mvm-sh/mvm. Like a feature branch it starts
+  from `main` and keeps the upstream module path. It is persistent: every
+  later sync from that fork lands here too, as commits cherry-picked with
+  `git cherry-pick -x` (so each records the original commit), and the
+  branch is merged into `cogentcore` after each sync. Fork-specific fixes
+  needed to make their commits work with ours (the goscript backend, for
+  example) go in that merge or in a follow-up commit on `cogentcore`, not
+  on `christmas-island`.
+- `cogentcore` is the branch that Cogent Core projects (core, lab, ...)
+  depend on. It renames the module and every import to
+  `github.com/cogentcore/mvm`, and it is built only by merging the feature
+  branches in. Do not develop features or fixes here: its own commits are
+  only renames and the fixups that make merged branches work together
+  (and fork-only docs like this one). When a merge brings in code with
+  the old import path, fix it in a separate
+  `rename: github.com/cogentcore/mvm` commit.
+
+To work on a fix: branch from `main` (or add to an existing feature
+branch), commit and test there, then merge that branch into `cogentcore`
+and apply the rename to any new imports. Upstream changes come in by
+fast-forwarding `main` and merging it into the feature branches. Changes
+from another fork go onto a feature branch of their own (`christmas-island`
+for that fork). Neither goes straight onto `cogentcore`.
+
+To sync from christmas-island/mvm (remote `christmas`):
+
+```
+git remote add christmas https://github.com/christmas-island/mvm.git  # once
+git fetch christmas upstream
+git switch christmas-island
+git cherry -v christmas-island christmas/main   # "+" = not taken yet
+git cherry-pick -x <commit>...                  # the ones we want
+```
+
+`git cherry` compares patches, so commits we already took (or that
+reached us through upstream) show as `-`. Their other branches can hold
+commits not yet on their `main`; list those with
+`git log --no-merges christmas/<branch> ^christmas/main ^christmas-island`.
+Not every commit is taken: their interrupt, callback-panic and context
+series (late 2026-11) conflicts with the goscript runLoop tiers and is
+left out for now.
+
+A go.work that lists a local mvm checkout replaces
+`github.com/cogentcore/mvm` only while that checkout is on `cogentcore`.
+A feature branch declares the module `github.com/mvm-sh/mvm`, so with one
+checked out, projects that require `github.com/cogentcore/mvm` silently
+build against the version in their go.mod instead.
+
+## Getting involved
+
 Mvm is a free and open-source project, and your feedback and
 contributions are needed and always welcome.
 
