@@ -1562,6 +1562,9 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 			if typ == nil {
 				return c.errAt(t, "invalid operation: operator %s has operand with undetermined type", t.Str)
 			}
+			if err := c.errIfNoArithmetic(t, left, right, typ); err != nil {
+				return err
+			}
 			c.convertOperand(t, right, rightStart, typ, 0)
 			c.convertOperand(t, left, leftStart, typ, 1)
 			push(&symbol.Symbol{Kind: constKind(right, left), Type: typ})
@@ -3869,6 +3872,37 @@ func (c *Compiler) errIfUnrepresentable(t goparser.Token, s *symbol.Symbol, typ 
 		return c.errAt(t, "constant %v truncated to integer", s.Cval)
 	}
 	return nil
+}
+
+// errIfNoArithmetic rejects an arithmetic operator (+ - * / %) on operands of
+// type typ that do not support it, as gc does ("invalid operation: operator *
+// not defined on x (variable of interface type fmt.Stringer)"), instead of
+// leaving numericOp to panic on a non-numeric kind: + is defined on numbers
+// and strings, the others on numbers only.
+func (c *Compiler) errIfNoArithmetic(t goparser.Token, left, right *symbol.Symbol, typ *mtype.Type) error {
+	k := typ.Kind()
+	switch {
+	case int(k) < len(vm.NumKindOffset) && vm.NumKindOffset[k] >= 0:
+		return nil
+	case k == reflect.Complex64 || k == reflect.Complex128:
+		return nil // checked per operator by the complex branch
+	case k == reflect.String && t.Tok == lang.Add:
+		return nil
+	}
+	// Name the operand that has the offending type (the left one if both do).
+	op := left
+	if lt := symbol.Vtype(left); lt == nil || lt.Kind() != k {
+		op = right
+	}
+	kind := ""
+	if k == reflect.Interface {
+		kind = "interface "
+	}
+	desc := fmt.Sprintf("operand of %stype %s", kind, typ)
+	if name := op.Name[strings.LastIndexByte(op.Name, '/')+1:]; isVarKind(op) && name != "" {
+		desc = fmt.Sprintf("%s (variable of %stype %s)", name, kind, typ)
+	}
+	return c.errAt(t, "invalid operation: operator %s not defined on %s", t.Str, desc)
 }
 
 func isVarKind(s *symbol.Symbol) bool {
