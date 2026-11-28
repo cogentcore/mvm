@@ -13,13 +13,16 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/cogentcore/mvm/comp"
-	"github.com/cogentcore/mvm/goparser"
-	"github.com/cogentcore/mvm/lang"
-	"github.com/cogentcore/mvm/mtype"
-	"github.com/cogentcore/mvm/stdlib"
-	"github.com/cogentcore/mvm/symbol"
-	"github.com/cogentcore/mvm/vm"
+	"github.com/mvm-sh/mvm/comp"
+	"github.com/mvm-sh/mvm/goparser"
+	"github.com/mvm-sh/mvm/internal/derive"
+	"github.com/mvm-sh/mvm/internal/stubs"
+	"github.com/mvm-sh/mvm/lang"
+	"github.com/mvm-sh/mvm/mtype"
+	"github.com/mvm-sh/mvm/stdlib"
+	"github.com/mvm-sh/mvm/stdlib/stdmod"
+	"github.com/mvm-sh/mvm/symbol"
+	"github.com/mvm-sh/mvm/vm"
 )
 
 // ExitError is the error returned from Eval when interpreted code calls
@@ -73,10 +76,65 @@ type Interp struct {
 // Close releases the interpreter's stub-pool handler slots (native only) and
 // breaks the Machine->Interp link so it becomes collectable. Long-lived hosts
 // spawning many interpreters should call it; do not use the interpreter after.
+//
+// The interpreter's entries in mvm's process-global type caches are dropped
+// once no machine of it is left (the interpreter and its runners collected,
+// every interpreted goroutine finished), so a value or goroutine that
+// outlives Close still finds them.
 func (i *Interp) Close() {
 	i.ReleaseSynthMethods()
 	i.SetDebugInfo(nil)
+	i.AfterCollected(forgetTypes, ownedTypes{i.Owner(), i.OwnedTypes()})
 }
+
+// ownedTypes is what an interpreter added to the global type caches: the
+// keys recorded while it compiled and ran, and the types its compiler holds.
+type ownedTypes struct {
+	owner *derive.Owner
+	types map[*mtype.Type]bool
+}
+
+// forgetTypes drops an interpreter's types from the global type caches.
+func forgetTypes(arg any) {
+	o := arg.(ownedTypes)
+	derive.ForgetOwner(o.owner, o.types)
+}
+
+// CloseAndRelease is Close for a host that guarantees no value created by this
+// interpreter is used after it returns: results already copied out (marshalled
+// to bytes, converted to native types) and no interpreted goroutine still
+// running. Close can only lend the interpreter's stub slots to a later load of
+// the same code, so a process loading many different programs runs out of them;
+// CloseAndRelease makes them available to any code.
+//
+// It repoints the methods of the interpreter's types to traps at once, and the
+// stub pools sweep the runtime's itabs (one runtime/debug.WriteHeapDump, so a
+// stop-the-world pause proportional to the heap and a temporary file of that
+// size) before a released slot serves other code; a pool sweeps only when its
+// fresh slots run out. A method call that reaches a closed interpreter's value
+// through its type or an itab then panics with an error matching
+// ErrStaleMethodCall instead of running another program's method.
+//
+// What a sweep cannot reach stays unsafe, so the guarantee above is the
+// contract and the trap only a safety net: a reflect.Method.Func taken from
+// such a type before CloseAndRelease (it holds the raw code pointer), and a
+// call racing with CloseAndRelease or the sweep (a goroutine that loaded the
+// method pointer before the repointing and calls it after the slot was
+// reassigned) still run whatever method holds the slot by then. Under the
+// race detector the runtime cannot produce the heap dump, so no sweep runs and
+// the released slots stay unused, as if the interpreter had never closed.
+//
+// It also drops the interpreter's entries in mvm's process-global type caches
+// at once, which the contract makes safe.
+func (i *Interp) CloseAndRelease() {
+	i.RetireSynthMethods()
+	i.SetDebugInfo(nil)
+	derive.ForgetOwner(i.Owner(), i.OwnedTypes())
+}
+
+// ErrStaleMethodCall is matched (errors.Is) by the panic value of a method call
+// on a value of an interpreter closed with CloseAndRelease.
+var ErrStaleMethodCall = stubs.ErrStaleCall
 
 // UseHostStdio keeps the interpreted os.Std{in,out,err} bound to the host's real
 // *os.File streams rather than routing them through the machine's SetIO writers.
@@ -90,6 +148,14 @@ func (i *Interp) UseHostStdio() { i.hostStdio = true }
 type Stats struct {
 	CompileTime time.Duration
 	RunTime     time.Duration
+}
+
+// ImportPackageValues populates the interpreter's packages from native
+// values (see goparser.Parser.ImportPackageValues), recording the types this
+// creates in the global type caches for this interpreter (see Close).
+func (i *Interp) ImportPackageValues(m map[string]map[string]reflect.Value) {
+	defer i.EnterCompile()()
+	i.Compiler.ImportPackageValues(m)
 }
 
 // NewInterpreter returns a new interpreter.
@@ -119,6 +185,7 @@ func (i *Interp) EvalFiles(sources []goparser.PackageSource) (reflect.Value, err
 // evalCompiled compiles via the supplied closure, then sets up and runs the VM,
 // returning the last produced value. Shared by Eval and EvalFiles.
 func (i *Interp) evalCompiled(name string, compile func() error) (res reflect.Value, err error) {
+	defer i.EnterCompile()()
 	codeOffset := len(i.Code)
 	// Only the data added since the last Eval is copied to the VM
 	// (re-entrance). An Eval can add data but no code, as an import does.

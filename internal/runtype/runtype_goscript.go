@@ -15,6 +15,7 @@ package runtype
 import (
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"unsafe"
 
@@ -78,6 +79,15 @@ type Reservation struct {
 // Type returns the reserved type.
 func (r *Reservation) Type() reflect.Type { return r.rt }
 
+// Cap returns how many methods r can hold: a goscript method table is not
+// fixed in size, so any count fits (0 for nil).
+func (r *Reservation) Cap() int {
+	if r == nil {
+		return 0
+	}
+	return math.MaxInt
+}
+
 // Fill records the methods of the reserved type.
 func (r *Reservation) Fill(methods []MethodSpec) error {
 	if r == nil {
@@ -126,6 +136,12 @@ func SupportedKind(k reflect.Kind) bool {
 	return isPrimitiveKind(k)
 }
 
+// ReserveMethodsCap is ReserveMethods: a goscript method table has no fixed
+// capacity to size, so n is ignored.
+func ReserveMethodsCap(layout reflect.Type, name, pkgPath string, n int) (*Reservation, error) {
+	return ReserveMethods(layout, name, pkgPath)
+}
+
 // ReserveMethods returns a new named type with the layout of layout.
 func ReserveMethods(layout reflect.Type, name, pkgPath string) (*Reservation, error) {
 	if !SupportedKind(layout.Kind()) {
@@ -142,6 +158,11 @@ func ReservePtrMethods(elem reflect.Type, name, pkgPath string) (*Reservation, e
 		return nil, errors.New("runtype: ReservePtrMethods: nil elem type")
 	}
 	return &Reservation{rt: markSynth(reflect.PointerTo(elem))}, nil
+}
+
+// ReservePtrMethodsCap is ReservePtrMethods; n is ignored (see ReserveMethodsCap).
+func ReservePtrMethodsCap(elem reflect.Type, name, pkgPath string, n int) (*Reservation, error) {
+	return ReservePtrMethods(elem, name, pkgPath)
 }
 
 // SetElem sets the element type of the composite type t in place.

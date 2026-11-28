@@ -89,9 +89,45 @@ flowchart LR
     disp --> h["HandlerSN closure<br/>(re-enters interpreter)"]
 ```
 
-Slots are claimed monotonically and never reclaimed (the per-shape counter has
-no safe decrement under concurrent attaches); `release` only nils a slot's
-handler to free its closure captures.
+A fresh slot comes from a monotonic per-shape counter.
+`release` (run by `Interp.Close`) nils a slot's handler to free its closure
+captures and parks the slot in its pool's free list (`recycle.go`).
+Because the slot's PC stays baked into its rtype forever (see
+[synth-types](synth-types.md) C5), a parked slot is handed out again only to a
+method with the same name whose receiver and signature have the same names and
+deep layout (kinds, sizes, field offsets, element types, interface method sets);
+anything else takes a fresh slot.
+That is exactly what an interpreter reloading the same code attaches, so
+repeated loads in one process reuse the same slots instead of exhausting the
+pool.
+A stale value of a closed interpreter's type that is still dispatched (which
+`Close` forbids) then reaches the new interpreter's method of the identical
+type, rather than a missing handler.
+A receiver whose type graph holds two layouts under one name is never parked.
+
+`Interp.CloseAndRelease` is for hosts that guarantee no value of the closed
+interpreter is used again; it lets the slots serve *any* method (`sweep.go`).
+It repoints the closed types' method tables (`Ifn`/`Tfn`) to the shape's
+generated trap (`trapSN`, same ABI as the stubs, panics with `ErrStaleCall`)
+and retires the slots; a retired slot still serves a reload of the same code
+(same class key) at once, like a parked one.
+When a pool's fresh slots run out, `Sweep` lists the runtime's itabs (the only
+other copies of a method PC native code dispatches through) from a
+`runtime/debug.WriteHeapDump` -- its itab records precede the heap objects, so
+only the dump's head is kept, through a non-blocking socket, with a temp file as
+fallback -- repoints every entry holding a retired slot's PC to its trap, and
+moves the retired slots to the pool's swept list, which any method takes before
+a fresh slot.
+A stale call through the type, an itab, reflect or the type-assertion caches
+then panics instead of running another program's method on the wrong memory.
+Not covered (the contract, not the trap, makes these safe): a
+`reflect.Method.Func` taken before the close (it holds the raw PC), and a call
+racing with the close or the sweep. A sweep is a stop-the-world pause that
+grows with the heap (~200 ms at a few hundred MiB).
+Race builds never sweep: `WriteHeapDump` faults under the race detector on any
+itab whose type reflect or mvm built with a package path, so their retired
+slots stay unused.
+
 S1 carries 3072 slots (Stringer/Error are the most-attached shape) and S38 5120
 (protobuf markers); the rest default to 256.
 
@@ -132,7 +168,7 @@ Phase 3 grows this from `fmt` toward all dispatchers: the mirror also ships
 `base64`, `hex`, ...), and `net/url`, `net/netip`. Their internal floor is
 mirrored with pure-Go overlays where upstream is asm/linkname/runtime-coupled:
 `internal/bytealg`, `internal/godebug` (reports defaults), `unique` (a map-based
-interner, no weak GC). Floor that can't be mirrored is re-exported under its
+interner, no weak GC), `weak` (a strong pointer with the upstream API). Floor that can't be mirrored is re-exported under its
 import path in `stdlib/internal_stubs.go` (`internal/abi.NoEscape`,
 `internal/reflectlite`).
 
@@ -215,9 +251,10 @@ after editing the shape catalog in `gen_pools.go`.
 
 ## Open questions / TODOs
 
-- Pools are finite; a process attaching more distinct methods of one shape than
-  its pool holds errors out (`stubs: shape SN stub pool exhausted`). Sizes are a
+- Pools are finite; a process holding more live methods of one shape than its
+  pool holds errors out (`stubs: shape SN stub pool exhausted`). Sizes are a
   static guess tuned to the test suite (wasm carries no pools; see above).
+  Interpreters that are dropped without `Close` keep their slots.
 - A new *typed* shape is append-only edits to `gen_pools.go` + a hand-written
   `registry_sN.go` + a `detectShape`/handler case (in `vm/synth_bridge.go` for a
   generic shape, or `stdlib/synth_method_shapes.go` for a stdlib-specific one);
