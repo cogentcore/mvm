@@ -541,3 +541,85 @@ run()
 		t.Errorf("got %q, want %q", got, "ok")
 	}
 }
+
+// Closures created in a top-level (REPL / script) for loop must capture a
+// fresh variable per iteration, as in Go 1.22+ and as inside a function. At
+// top level every variable is a package global, even one declared in a loop
+// body or for clause, so every closure read the one global slot and saw the
+// last iteration's value (grouped bar plots in a Cogent Lab notebook all drew
+// at the last offset). Such a loop now runs in an immediately invoked func
+// literal, where its variables are frame locals.
+func TestTopLevelLoopClosure(t *testing.T) {
+	run(t, []etest{
+		{
+			n: "body_var_float",
+			src: `import "fmt"
+				fs := []func() float64{}
+				for i := range 2 {
+					off := float64(i) * 0.4
+					fs = append(fs, func() float64 { return off })
+				}
+				fmt.Sprint(fs[0](), fs[1]())`,
+			res: "0 0.4",
+		},
+		{
+			n:   "range_int_loop_var",
+			src: `import "fmt"; fs := []func() int{}; for i := range 3 { fs = append(fs, func() int { return i }) }; fmt.Sprint(fs[0](), fs[1](), fs[2]())`,
+			res: "0 1 2",
+		},
+		{
+			n:   "three_clause_loop_var",
+			src: `import "fmt"; fs := []func() int{}; for i := 0; i < 3; i++ { fs = append(fs, func() int { return i }) }; fmt.Sprint(fs[0](), fs[1](), fs[2]())`,
+			res: "0 1 2",
+		},
+		{
+			n:   "range_slice_vars",
+			src: `import "fmt"; fs := []func() string{}; for k, v := range []string{"a", "b"} { fs = append(fs, func() string { return fmt.Sprint(k, v) }) }; fs[0]() + fs[1]()`,
+			res: "0a1b",
+		},
+		{
+			// A closure writing a body variable shares it with the loop body,
+			// and writes to outer globals stay visible after the loop.
+			n: "shared_mutation_and_outer_globals",
+			src: `
+				total := 0
+				last := 0
+				for i := range 3 {
+					n := i
+					inc := func() { n += 10 }
+					inc()
+					total += n
+					last = i
+				}
+				total*10 + last`,
+			res: "332",
+		},
+		{
+			n: "labeled_loop",
+			src: `import "fmt"
+				fs := []func() int{}
+			outer:
+				for i := range 4 {
+					for j := range 4 {
+						if j > i { continue outer }
+						if i == 3 { break outer }
+						fs = append(fs, func() int { return i*10 + j })
+					}
+				}
+				fmt.Sprint(len(fs), fs[0](), fs[2](), fs[5]())`,
+			res: "6 0 11 22",
+		},
+		{
+			// The wrapper keeps the loop's source positions in errors.
+			n:   "error_position",
+			src: `for i := range 2 { f := func() int { return i }; _ = f; _ = undefinedName }`,
+			err: "test:1:59: undefined: undefinedName",
+		},
+		{
+			// A loop without closures is unchanged (and still works).
+			n:   "no_closure",
+			src: `s := 0; for i := range 4 { s += i }; s`,
+			res: "6",
+		},
+	})
+}

@@ -158,7 +158,94 @@ func (p *Parser) parseGoto(in Tokens) (out Tokens, err error) {
 	return Tokens{newGoto(p.labelName(in[1].Str), in[0].Pos)}, nil
 }
 
+// topLevelForWrapper is the immediately invoked func literal that
+// parseTopLevelFor runs a top-level for statement in.
+const topLevelForWrapper = "func() {"
+
+// parseTopLevelFor runs a top-level (REPL / script) for statement whose body
+// creates closures inside an immediately invoked func literal.
+//
+// Outside a function every variable is a package-level global, even one
+// declared in a loop body or for clause, so a closure reads the single global
+// slot and every closure created in the loop sees the last iteration's value.
+// Inside a function the same variables are frame locals, which get Go's
+// per-iteration semantics (a fresh variable for each iteration) through the
+// heap-cell capture machinery. The variables of a for statement are scoped to
+// it, so running it in a func literal changes nothing else. It reports ok =
+// false (leaving the statement to parseFor) when the loop creates no closure,
+// or when it holds a statement whose meaning would change inside a func
+// literal: defer, goto or return.
+func (p *Parser) parseTopLevelFor(in Tokens) (out Tokens, ok bool, err error) {
+	if p.funcScope != "" || len(in) < 2 {
+		return nil, false, nil
+	}
+	hasFunc, blocked := p.scanForClosures(in)
+	if !hasFunc || blocked {
+		return nil, false, nil
+	}
+	first, last := in[0], in[len(in)-1]
+	idx := p.Sources.SourceIndex(first.Pos)
+	if idx < 0 {
+		return nil, false, nil
+	}
+	src := &p.Sources[idx]
+	beg, end := first.Pos-src.Base, last.Pos+len(last.Str)-src.Base
+	content := src.Content()
+	if beg < 0 || end > len(content) || beg >= end {
+		return nil, false, nil
+	}
+	text := content[beg:end]
+	prefix := topLevelForWrapper
+	if pl := p.takePendingLabel(); pl != "" {
+		// A labeled loop: move the label into the func literal too, where its
+		// break / continue statements now live.
+		name := pl[strings.LastIndexByte(pl, '#')+1:]
+		prefix += name + ": "
+	}
+	// Offset the wrapper so the for statement's tokens keep their positions
+	// (error messages point at the user's source).
+	out, err = p.parseAt(first.Pos-len(prefix), prefix+text+"\n}()")
+	return out, true, err
+}
+
+// scanForClosures reports whether the tokens (scanning nested blocks) hold a
+// func literal, and whether they hold a defer, goto or return statement
+// outside a func literal body (those inside one keep their meaning).
+func (p *Parser) scanForClosures(in Tokens) (hasFunc, blocked bool) {
+	inFuncLit := false // between a func keyword and its body
+	for _, t := range in {
+		switch {
+		case t.Tok == lang.Func:
+			hasFunc, inFuncLit = true, true
+		case t.Tok == lang.Defer, t.Tok == lang.Goto, t.Tok == lang.Return:
+			return hasFunc, true
+		case inFuncLit && t.Tok == lang.BraceBlock:
+			// The func literal body (a struct or interface type in its
+			// signature ends this early, so its body is scanned: conservative).
+			inFuncLit = false
+		case t.Tok.IsBlock():
+			toks, err := p.Scan(t.Block(), false)
+			if err != nil {
+				return hasFunc, true
+			}
+			sub := make(Tokens, len(toks))
+			for i, st := range toks {
+				sub[i] = Token{Token: st}
+			}
+			f, b := p.scanForClosures(sub)
+			hasFunc = hasFunc || f
+			if b {
+				return hasFunc, true
+			}
+		}
+	}
+	return hasFunc, false
+}
+
 func (p *Parser) parseFor(in Tokens) (out Tokens, err error) {
+	if out, ok, err := p.parseTopLevelFor(in); ok {
+		return out, err
+	}
 	// TODO: detect invalid code.
 	var init, cond, post, body, final Tokens
 	hasRange := in.Index(lang.Range) >= 0

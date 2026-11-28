@@ -29,7 +29,8 @@ func BinPkg(m map[string]reflect.Value, name string) *Package {
 		// Remove the extra indirection from &var wrapping so the compiler
 		// and VM see the variable's actual type (e.g. *T instead of **T).
 		if v.Kind() == reflect.Pointer && v.Elem().CanSet() {
-			v = v.Elem()
+			p.Values[k] = vm.FromReflectVar(v.Elem())
+			continue
 		}
 		p.Values[k] = vm.FromReflect(v)
 	}
