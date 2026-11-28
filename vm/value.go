@@ -369,6 +369,18 @@ func FromReflect(rv reflect.Value) Value {
 	return Value{ref: rv}
 }
 
+// FromReflectVar is FromReflect for a native variable (rv is addressable,
+// the Elem of a &var binding). A number keeps rv as its ref, so the VM reads
+// and writes the Go variable itself (as for a heap cell: GetGlobal re-reads
+// num from an addressable ref, a store writes through it), instead of a
+// snapshot that assignment cannot set and & copies.
+func FromReflectVar(rv reflect.Value) Value {
+	if isNum(rv.Kind()) && rv.CanSet() {
+		return Value{num: numBits(rv), ref: rv}
+	}
+	return FromReflect(rv)
+}
+
 func resetNumRef(v *Value) {
 	if v.ref.CanAddr() {
 		v.ref = reflect.Zero(v.ref.Type())
