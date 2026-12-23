@@ -549,6 +549,18 @@ func callMethod(
 	if method.Index < 0 && method.Path != nil {
 		return m.callPromotedConcrete(rv, name, method.Path, methodSig, args)
 	}
+	// The method can have been declared again since native code got it, as in
+	// a REPL (method is a copy of that then).
+	if ifcType.MethodRedeclared {
+		var cur mtype.Method
+		if mid := m.methodID(name); mid >= 0 && mid < len(ifcType.Methods) {
+			cur = ifcType.Methods[mid]
+		}
+		if cur.Index > method.Index && cur.Path == nil && method.Path == nil &&
+			cur.PtrRecv == method.PtrRecv && cur.Rtype == method.Rtype {
+			method = cur
+		}
+	}
 	fval := m.MakeMethodCallable(ifc, method)
 	// Run on a pooled runner, not m itself.
 	// native callers run on several interpreted goroutines,
@@ -556,7 +568,11 @@ func callMethod(
 	rs := m.captureRunnerState()
 	runner := rs.acquireRunner()
 	defer rs.releaseRunner(runner)
-	return runner.callPooled(fval, methodSig, args)
+	out, err := runner.callPooled(fval, methodSig, args)
+	if err != nil && panicHandled(m.panicFunc, err) {
+		return errorResults(methodSig, err), nil
+	}
+	return out, err
 }
 
 func (m *Machine) callPromotedConcrete(

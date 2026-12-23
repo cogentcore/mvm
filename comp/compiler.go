@@ -2910,6 +2910,9 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 							if s.Type != nil && s.Type.Kind() == reflect.Func {
 								msig = s.Type // materialize-time source of Rtype; filled by MaterializeAll
 							}
+							if old := ts.Type.Methods[id]; old.Index >= 0 && old.Index != s.Index && old.Path == nil {
+								ts.Type.MethodRedeclared = true
+							}
 							ts.Type.Methods[id] = mtype.Method{Index: s.Index, PtrRecv: strings.HasPrefix(parts[0], "*"), Sig: msig}
 						}
 					}

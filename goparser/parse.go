@@ -122,6 +122,13 @@ func (p *Parser) priorSym(s *symbol.Symbol) bool {
 	return s != nil && p.priorSyms[s.Name] == s
 }
 
+// PriorKey reports whether the symbol with the given key is that of an
+// earlier top-level compile (see priorSym), and not declared again in this one.
+func (p *Parser) PriorKey(key string) bool {
+	s := p.priorSyms[key]
+	return s != nil && p.Symbols[key] == s
+}
+
 func (p *Parser) symGet(name string) (*symbol.Symbol, string, bool) {
 	s, sc, ok := p.Symbols.Get(name, p.scope)
 	if ok && sc != "" {

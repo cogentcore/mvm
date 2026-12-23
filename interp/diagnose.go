@@ -62,6 +62,48 @@ func (i *Interp) Diagnose(err error) (Diagnostic, bool) {
 	return d, true
 }
 
+// Position is a position in one of the Sources of an [Interp].
+type Position struct {
+
+	// Source is the name of the source, as given to Eval, and Index is its
+	// index in the Sources: those that an Eval added are from the length of
+	// Sources before it to that after it.
+	Source string
+	Index  int
+
+	// Line and Col are the 1-based line and column (in bytes).
+	Line, Col int
+}
+
+// PanicPositions returns the positions of the calls of the interpreted code
+// that panicked with the given error, from the position of the panic to that
+// in the function that Eval or native code called. It returns nil if the
+// error is not that of a panic.
+func (i *Interp) PanicPositions(err error) []Position {
+	var pe *vm.PanicError
+	if !errors.As(err, &pe) {
+		return nil
+	}
+	var ps []Position
+	add := func(pos vm.Pos) {
+		if pos == 0 { // code that is not from a source
+			return
+		}
+		p := Position{Index: i.Sources.SourceIndex(int(pos))}
+		p.Source, p.Line, p.Col = i.Sources.Resolve(int(pos))
+		if p.Source != "" {
+			ps = append(ps, p)
+		}
+	}
+	add(pe.Pos)
+	for fi, f := range pe.Frames {
+		if fi > 0 && !f.Native { // the first is that of the panic
+			add(f.Pos)
+		}
+	}
+	return ps
+}
+
 // errorMessage returns the first line of the message of the given error,
 // which has no snippet of the source.
 func errorMessage(err error) string {

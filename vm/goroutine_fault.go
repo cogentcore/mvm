@@ -22,6 +22,7 @@ type goroutineFault struct {
 	abort   chan struct{} // closed when err is first set, to wake channel waits
 	cont    bool          // policy: record+log only, don't propagate (mvm test)
 	spawned atomic.Bool   // a goroutine has been started (arms channel-wait aborts)
+	idle    atomic.Bool   // no Eval is running that a fault would be an error of
 	out     io.Writer     // where record surfaces the panic
 }
 
@@ -36,6 +37,39 @@ func (m *Machine) EnableGoroutineFaults() {
 	if m.fault == nil {
 		m.fault = newGoroutineFault(m.err, m.faultContinue)
 	}
+	m.fault.idle.Store(false)
+}
+
+// SetGoroutinesIdle records that the run after [Machine.EnableGoroutineFaults]
+// is done, so that a later panic of a goroutine that it started goes to the
+// function set by [Machine.SetPanicFunc], if any.
+func (m *Machine) SetGoroutinesIdle() {
+	if m.fault != nil {
+		m.fault.idle.Store(true)
+	}
+}
+
+// ClearGoroutineFault clears the recorded goroutine panic, after it was
+// returned as the error of a run, so that it does not fail the next one.
+func (m *Machine) ClearGoroutineFault() {
+	g := m.fault
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.err != nil {
+		g.err = nil
+		g.abort = make(chan struct{})
+	}
+}
+
+// goroutineError handles the error that ended the run of a goroutine.
+func (g *goroutineFault) goroutineError(err error, f func(err error) bool) {
+	if g.idle.Load() && panicHandled(f, err) {
+		return
+	}
+	g.record(err)
 }
 
 func (g *goroutineFault) record(err error) {

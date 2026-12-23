@@ -66,6 +66,10 @@ type Type struct {
 	// methods registered on the source after the copy stay reachable.
 	Base *Type
 
+	// MethodRedeclared is whether a method was declared again in a later
+	// compile, as in a REPL, so that a copy of a Method can be out of date.
+	MethodRedeclared bool
+
 	// Defined marks a top-level `type X T` definition (set at parse), as opposed
 	// to a struct-field shallow copy of a named type. A defined type owns its
 	// identity and is never a field clone, even when its Base is a named type

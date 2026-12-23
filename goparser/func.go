@@ -128,8 +128,10 @@ func (p *Parser) registerFunc(toks Tokens) (bool, error) {
 			// A prior unit's bare alias of an import-path target's symbol (made by
 			// aliasTargetTopLevel for the test driver) must not shadow this unit's
 			// own same-named top-level func: an external `package X_test` legally
-			// shares a name with an unexported X func. Re-register so this decl wins.
-			if !p.bareAliases[key] {
+			// shares a name with an unexported X func. Re-register so this decl wins,
+			// as does one that declares again a func of an earlier compile (a REPL
+			// redeclaration).
+			if !p.bareAliases[key] && !p.PriorKey(key) {
 				return false, nil
 			}
 			delete(p.bareAliases, key)
@@ -356,7 +358,8 @@ func (p *Parser) parseFunc(in Tokens) (out Tokens, err error) {
 	var ok bool
 	if strings.HasPrefix(fname, "#") && !isInitFname(fname) {
 		key := p.anonFuncKey(fname)
-		if s, ok = p.Symbols[key]; !ok {
+		// A closure of a func that is declared again has the name of the earlier one.
+		if s, ok = p.Symbols[key]; !ok || p.PriorKey(key) {
 			s = &symbol.Symbol{Name: fname, Used: true, Index: symbol.UnsetAddr}
 			p.SymSet(key, s)
 		}

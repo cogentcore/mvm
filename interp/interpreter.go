@@ -29,9 +29,17 @@ import (
 // os.Exit stub. Callers type-assert (or errors.As) to recover Code and
 // decide the host process exit status; treating it as a plain error is
 // also fine for embedders that do not need the code.
-type ExitError struct{ Code int }
+type ExitError struct {
+	Code int
+
+	// Err is the error that ended the code, such as the [vm.PanicError] of
+	// a goroutine of it, nil for a call of os.Exit.
+	Err error
+}
 
 func (e *ExitError) Error() string { return fmt.Sprintf("exit status %d", e.Code) }
+
+func (e *ExitError) Unwrap() error { return e.Err }
 
 // CleanExit marks ExitError as vm.CleanExit so the VM propagates it past any
 // interpreted recover() (mirroring Go, where recover cannot intercept os.Exit)
@@ -230,6 +238,7 @@ func (i *Interp) evalCompiled(name string, compile func() error) (res reflect.Va
 	// It can sit past codeOffset because prior Evals left their per-Evals
 	// init/main call shims in m.code, and PopExit reclaims only the trailing Exit.
 	start := i.PushCode(i.Code[codeOffset:]...)
+	callMain := !i.PriorKey("main") // that of an earlier Eval already ran
 	emitCall := func(fn string) {
 		if s, ok := i.Symbols[fn]; ok {
 			i.PushCode(vm.Instruction{Op: vm.Push, A: int32(i.Data[s.Index].Int())})
@@ -246,7 +255,9 @@ func (i *Interp) evalCompiled(name string, compile func() error) (res reflect.Va
 		// Heal first: registered sentinel globals converge on the host values
 		// before user code runs (see vm.healSentinels).
 		i.PushCode(vm.Instruction{Op: vm.HealSentinels})
-		emitCall("main")
+		if callMain {
+			emitCall("main")
+		}
 		i.PushCode(vm.Instruction{Op: vm.Exit})
 		initIdx := initsBefore
 		for _, g := range d.Groups {
@@ -266,7 +277,9 @@ func (i *Interp) evalCompiled(name string, compile func() error) (res reflect.Va
 			emitCall(fn)
 		}
 		i.PushCode(vm.Instruction{Op: vm.HealSentinels})
-		emitCall("main")
+		if callMain {
+			emitCall("main")
+		}
 		i.PushCode(vm.Instruction{Op: vm.Exit})
 	}
 	i.SetIP(max(start, i.Entry))
@@ -289,12 +302,14 @@ func (i *Interp) evalCompiled(name string, compile func() error) (res reflect.Va
 	i.ClearInterrupt() // one made when no code was running
 	tRun := time.Now()
 	err = i.Run()
+	i.SetGoroutinesIdle()
 	i.Stats.RunTime += time.Since(tRun)
 	// An unrecovered goroutine panic surfaces either as the channel-abort sentinel
 	// (main was blocked) or as a pending fault (main finished first). record()
 	// already logged it; exit non-zero like Go, which crashes on such a panic.
 	if errors.Is(err, vm.ErrGoroutineFault) || (err == nil && i.PendingGoroutineFault() != nil) {
-		err = &ExitError{Code: 2}
+		err = &ExitError{Code: 2, Err: i.PendingGoroutineFault()}
+		i.ClearGoroutineFault() // so that it is not an error of the next Eval
 	}
 	if !i.UnitValue() { // a statement that has no value, such as if or for
 		return res, err

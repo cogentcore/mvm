@@ -452,10 +452,11 @@ type Machine struct {
 	// (see AfterCollected).
 	life *lifetime
 
-	fault         *goroutineFault // shared goroutine-panic sink, lazily created on first `go`
-	interrupt     *atomic.Bool    // interrupt request, shared with the machines of its goroutines (see Interrupt)
-	faultContinue bool            // policy seed copied into fault when it is created
-	isRoot        bool            // the top-level machine; only it aborts channel waits on a fault
+	fault         *goroutineFault  // shared goroutine-panic sink, lazily created on first `go`
+	interrupt     *atomic.Bool     // interrupt request, shared with the machines of its goroutines (see Interrupt)
+	panicFunc     func(error) bool // see SetPanicFunc
+	faultContinue bool             // policy seed copied into fault when it is created
+	isRoot        bool             // the top-level machine; only it aborts channel waits on a fault
 
 	in       io.Reader // machine standard input (nil = os.Stdin)
 	out, err io.Writer // machine standard output and error
@@ -1052,6 +1053,10 @@ func growStack(mem []Value, sp, need int) []Value {
 
 // Run runs a program.
 func (m *Machine) Run() (err error) {
+	if countRuns {
+		runDepth.Add(1)
+		defer runDepth.Add(-1)
+	}
 	// Outermost defer (runs last in LIFO order): catches raw Go panics that
 	// escape the VM loop (e.g. reflect.Convert) and wraps them with mvm
 	// source context. Declared before the state-restore defer below so the
@@ -3091,6 +3096,7 @@ type runnerState struct {
 	debugInfoFn     func() *DebugInfo
 	pool            *sync.Pool      // shared pool on the parent Machine
 	fault           *goroutineFault // shared goroutine-panic sink
+	panicFunc       func(error) bool
 	faultContinue   bool
 	panicNilCompat  bool
 	sentinels       *sentinelTable
@@ -3168,6 +3174,7 @@ func (m *Machine) captureRunnerState() *runnerState {
 		pool:            &m.runnerPool,
 		fault:           m.fault,
 		faultContinue:   m.faultContinue,
+		panicFunc:       m.panicFunc,
 		panicNilCompat:  m.PanicNilCompat,
 		sentinels:       m.sentinels,
 	}
@@ -3197,6 +3204,7 @@ func (rs *runnerState) acquireRunner() *Machine {
 	m.debugInfoFn = rs.debugInfoFn
 	m.fault = rs.fault
 	m.faultContinue = rs.faultContinue
+	m.panicFunc = rs.panicFunc
 	m.interrupt = rs.interrupt
 	m.PanicNilCompat = rs.panicNilCompat
 	m.sentinels = rs.sentinels
@@ -3371,6 +3379,9 @@ func (m *Machine) buildCallFunc(fval Value, fnType reflect.Type) reflect.Value {
 		defer runtime.KeepAlive(ref)
 		out, err := runner.callPooled(fval, fnType, args)
 		if err != nil {
+			if panicHandled(rs.panicFunc, err) {
+				return errorResults(fnType, err)
+			}
 			var pe *PanicError
 			if errors.As(err, &pe) {
 				panic(reraisedPanic{pe}) // raw value for native recover; see reraisedPanic
@@ -3415,6 +3426,9 @@ func (m *Machine) buildMethodExprFunc(codeAddr int, exprType reflect.Type) refle
 		defer rs.releaseRunner(runner)
 		out, err := runner.callPooled(clo, innerType, args[1:])
 		if err != nil {
+			if panicHandled(rs.panicFunc, err) {
+				return errorResults(innerType, err)
+			}
 			panic(err)
 		}
 		return out
@@ -3654,6 +3668,7 @@ func (m *Machine) newGoroutine(fval Value, args []Value, spread bool) (panicked 
 		synthIfaces:     m.synthIfaces,
 		life:            m.life,
 		fault:           m.fault,
+		panicFunc:       m.panicFunc,
 		debugInfoFn:     m.debugInfoFn,
 		PanicNilCompat:  m.PanicNilCompat,
 		sentinels:       m.sentinels,
@@ -3661,8 +3676,8 @@ func (m *Machine) newGoroutine(fval Value, args []Value, spread bool) (panicked 
 	go func() {
 		// An unrecovered panic in an interpreted goroutine returns from Run as an error.
 		// Go would crash the process; record it so main surfaces it.
-		if err := child.Run(); err != nil && m.fault != nil {
-			m.fault.record(err)
+		if err := child.Run(); err != nil {
+			child.fault.goroutineError(err, child.panicFunc)
 		}
 	}()
 	return false
