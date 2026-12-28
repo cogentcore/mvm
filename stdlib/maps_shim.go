@@ -4,7 +4,9 @@ import "github.com/cogentcore/mvm/goparser"
 
 // maps.Clone delegates to an unexported `clone(m any) any` //go:linkname'd to a
 // runtime intrinsic mvm can't resolve. This overlay fills that forward-declared
-// stub with a reflect-based body, so the mirror keeps maps.go verbatim.
+// stub with a reflect-based body, so the mirror keeps maps.go verbatim. It uses
+// Seq2, which also has the values of NaN keys, instead of a MapIter, whose
+// methods are not found when mvm is compiled to JavaScript by goscript.
 const mapsCloneShim = `package maps
 
 import "reflect"
@@ -18,9 +20,8 @@ func clone(m any) any {
 		return m
 	}
 	out := reflect.MakeMapWithSize(rv.Type(), rv.Len())
-	it := rv.MapRange()
-	for it.Next() {
-		out.SetMapIndex(it.Key(), it.Value())
+	for k, v := range rv.Seq2() {
+		out.SetMapIndex(k, v)
 	}
 	return out.Interface()
 }

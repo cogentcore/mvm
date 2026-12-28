@@ -103,6 +103,17 @@ func (p *Parser) installOneShim(pkgPath string, nativePkg *symbol.Package, sh ge
 		p.PosBase = savedPosBase
 	}()
 
-	_, err := p.ParseAll(pkgPath+"/<shim>", sh.Source)
-	return err
+	remaining, err := p.ParseAll(pkgPath+"/<shim>", sh.Source)
+	if err != nil {
+		return err
+	}
+	// The declarations of the source packages that the shim imports (as the
+	// clone func of maps) are compiled with the next unit: later imports of
+	// these packages find them already parsed, and do not return them.
+	for _, d := range remaining {
+		if d.PkgPath != "" {
+			p.importRemaining = append(p.importRemaining, d)
+		}
+	}
+	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/cogentcore/mvm/lang"
@@ -573,6 +574,7 @@ type UnitState struct {
 	iargs  map[string][]*mtype.Type // instArgs and instOwner: keyed by mangled name, not by symbol key
 	iowner map[string]string
 	inits  int
+	remain []DeferredDecl // declarations of the imports of generic shims, still to be compiled
 }
 
 // SnapshotUnit captures the symbol-table state before a top-level compile.
@@ -602,7 +604,8 @@ func (p *Parser) SnapshotUnit() UnitState {
 	return UnitState{
 		syms: syms, unitg: unitg, pkgs: pkgs, insts: insts,
 		iargs: maps.Clone(p.instArgs), iowner: maps.Clone(p.instOwner),
-		inits: len(p.InitFuncs),
+		inits:  len(p.InitFuncs),
+		remain: slices.Clone(p.importRemaining),
 	}
 }
 
@@ -640,7 +643,7 @@ func (p *Parser) RestoreUnit(s UnitState) {
 		p.InitFuncs = p.InitFuncs[:s.inits]
 	}
 	p.instanceDecls = nil
-	p.importRemaining = nil
+	p.importRemaining = s.remain
 	p.rebuildSeg()          // map was mutated wholesale; resync the index
 	p.rebuildDirectLocals() // and the direct-locals index
 }

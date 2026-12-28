@@ -2334,7 +2334,12 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 			// Patch this literal's nil slice/map Fnew (B=-1) to its length.
 			idx := int32(-1)
 			var typ *mtype.Type
-			if sym := c.Symbols[t.Str]; sym != nil {
+			if len(stack) > 0 && top().Kind == symbol.Type && top().Type != nil {
+				// The type as pushed by its token: the name of a type parameter
+				// is only bound while its function is parsed, and can be that of
+				// another type here.
+				typ, idx = top().Type, int32(top().Index)
+			} else if sym := c.Symbols[t.Str]; sym != nil {
 				typ, idx = sym.Type, int32(sym.Index)
 			}
 			c.patchNilFnewLen(idx, typ, sliceLen)
