@@ -34,6 +34,23 @@ func (p *Parser) addLocalVar(name string) string {
 	return scoped
 }
 
+// recordScoped records the key of a new symbol of the given kind if it is
+// declared in a func or block scope, so that the next unit does not see it.
+func (p *Parser) recordScoped(key string, k symbol.Kind) {
+	if k == symbol.LocalVar {
+		p.recordDirectLocal(key)
+		return
+	}
+	if p.scope == "" || k == symbol.Label {
+		return
+	}
+	// Package-level keys are also added while parsing a body, and a package
+	// path can start with the name of the scope: such a key has a "." after it.
+	if name, ok := strings.CutPrefix(key, p.scope+"/"); ok && !strings.ContainsAny(name, "/.") {
+		p.scopedKeys = append(p.scopedKeys, key)
+	}
+}
+
 func (p *Parser) recordDirectLocal(key string) {
 	i := strings.LastIndexByte(key, '/')
 	if i < 0 {
@@ -71,6 +88,34 @@ func (p *Parser) PurgeUnitLocals() {
 		}
 	}
 	clear(p.directLocals)
+}
+
+// PurgeUnitScoped makes the symbols that prior compile units declared in a
+// func or block scope unreachable by name. Scope names, such as for0/b, start
+// again in each unit (see ResetUnitLabels), so a name in a block would resolve
+// to that of the block of the same scope name of a prior unit, instead of the
+// outer one. Outside of a func, the vars of a block are Var symbols, which
+// PurgeUnitLocals does not drop.
+//
+// A type is kept, under a key that no lookup makes, because values of it can
+// be used by later units, and the passes over all types must still find it.
+func (p *Parser) PurgeUnitScoped() {
+	for _, k := range p.scopedKeys {
+		s, ok := p.Symbols[k]
+		if !ok {
+			continue // declared twice, or of a unit that failed
+		}
+		delete(p.Symbols, k)
+		p.Seg.Del(k)
+		if s.Kind == symbol.Type {
+			// '~' cannot start a scope name, as in blankName.
+			key := "~" + strconv.Itoa(p.staleTypes) + "/" + k
+			p.staleTypes++
+			p.Symbols[key] = s
+			p.Seg.Add(key)
+		}
+	}
+	p.scopedKeys = p.scopedKeys[:0]
 }
 
 func (p *Parser) rebuildDirectLocals() {

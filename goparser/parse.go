@@ -45,6 +45,8 @@ type Parser struct {
 	funcScope      string
 	framelen       map[string]int      // length of function frames indexed by funcScope
 	directLocals   map[string][]string // funcScope -> its direct-level LocalVar keys
+	scopedKeys     []string            // keys of the vars, consts and types of this unit declared in a func or block scope
+	staleTypes     int                 // number of scoped types of earlier units (see PurgeUnitScoped)
 	labelCount     map[string]int
 	breakLabel     string
 	continueLabel  string
@@ -97,9 +99,7 @@ func (p *Parser) SymSet(key string, sym *symbol.Symbol) {
 	}
 	p.Symbols[key] = sym
 	p.Seg.Add(key)
-	if sym.Kind == symbol.LocalVar {
-		p.recordDirectLocal(key)
-	}
+	p.recordScoped(key, sym.Kind)
 }
 
 // SymAdd adds a new named symbol, recording the key for potential rollback.
@@ -110,9 +110,7 @@ func (p *Parser) SymAdd(i int, name string, v vm.Value, k symbol.Kind, t *mtype.
 	}
 	p.Symbols[name] = &symbol.Symbol{Kind: k, Name: name, Index: i, Value: v, Type: t}
 	p.Seg.Add(name)
-	if k == symbol.LocalVar {
-		p.recordDirectLocal(name)
-	}
+	p.recordScoped(name, k)
 }
 
 // priorSym reports whether s is a symbol of an earlier top-level compile,

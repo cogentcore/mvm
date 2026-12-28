@@ -294,6 +294,7 @@ func (c *Compiler) Compile(name, src string) (err error) {
 	c.ResetUnitLabels()
 	c.purgeLabels()
 	c.PurgeUnitLocals()
+	c.PurgeUnitScoped()
 	// On failure, roll back to the pre-compile state so a half-compiled unit
 	// can't corrupt the next compile on this reused Compiler.
 	snap := c.SnapshotUnit()
@@ -347,6 +348,7 @@ func (c *Compiler) CompileFiles(sources []goparser.PackageSource) (err error) {
 	c.ResetUnitLabels()
 	c.purgeLabels()
 	c.PurgeUnitLocals()
+	c.PurgeUnitScoped()
 	snap := c.SnapshotUnit()
 	cg := c.snapshotCodegen()
 	defer func() {
