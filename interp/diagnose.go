@@ -64,7 +64,6 @@ func (i *Interp) Diagnose(err error) (Diagnostic, bool) {
 
 // Position is a position in one of the Sources of an [Interp].
 type Position struct {
-
 	// Source is the name of the source, as given to Eval, and Index is its
 	// index in the Sources: those that an Eval added are from the length of
 	// Sources before it to that after it.
