@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-29
+
 ### Added
 
 - The new packages, functions and methods of the Go 1.27 standard library,
