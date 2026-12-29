@@ -205,3 +205,23 @@ func TestMatrixPage(t *testing.T) {
 		}
 	}
 }
+
+func TestDescribe(t *testing.T) {
+	for _, tc := range []struct {
+		s    Summary
+		want string
+	}{
+		{
+			Summary{Green: 9, Gray: 2, Total: 11, TestsPass: 50, TestsTotal: 50},
+			"no tests fail. All 50 tests pass, in 9 packages. Another 2 packages have no tests that can run.",
+		},
+		{
+			Summary{Green: 6, Yellow: 2, Red: 1, Total: 9, TestsPass: 48, TestsTotal: 50},
+			"6 of 9 packages pass all of their tests; 2 fail some tests and 1 fail as a whole or time out. In total, 48 of 50 tests pass.",
+		},
+	} {
+		if got := describe(tc.s); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}

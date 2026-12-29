@@ -592,12 +592,14 @@ func appendLine(path string, line []byte) error {
 	return f.Close()
 }
 
-// makeBadge builds the shields.io endpoint badge from the green/total ratios.
+// makeBadge builds the shields.io endpoint badge from the ratios of green to
+// tested packages: those without tests to run are not counted.
 func makeBadge(sum map[string]Summary) badge {
 	std, ext := sum["stdlib"], sum["external"]
-	msg := fmt.Sprintf("stdlib %d/%d, ext %d/%d", std.Green, std.Total, ext.Green, ext.Total)
+	stdTested, extTested := std.Total-std.Gray, ext.Total-ext.Gray
+	msg := fmt.Sprintf("stdlib %d/%d, ext %d/%d", std.Green, stdTested, ext.Green, extTested)
 	greens := std.Green + ext.Green
-	totals := std.Total + ext.Total
+	totals := stdTested + extTested
 	return badge{SchemaVersion: 1, Label: "go compat", Message: msg, Color: ratioColor(greens, totals)}
 }
 
@@ -620,6 +622,29 @@ func ratioColor(green, total int) string {
 	}
 }
 
+// describe returns a sentence or two on the results of a category.
+func describe(s Summary) string {
+	tested := s.Total - s.Gray
+	var out string
+	if s.Green == tested {
+		out = fmt.Sprintf("no tests fail. All %d tests pass, in %d packages.", s.TestsPass, tested)
+	} else {
+		var rest []string
+		if s.Yellow > 0 {
+			rest = append(rest, fmt.Sprintf("%d fail some tests", s.Yellow))
+		}
+		if s.Red > 0 {
+			rest = append(rest, fmt.Sprintf("%d fail as a whole or time out", s.Red))
+		}
+		out = fmt.Sprintf("%d of %d packages pass all of their tests; %s. In total, %d of %d tests pass.",
+			s.Green, tested, strings.Join(rest, " and "), s.TestsPass, s.TestsTotal)
+	}
+	if s.Gray > 0 {
+		out += fmt.Sprintf(" Another %d packages have no tests that can run.", s.Gray)
+	}
+	return out
+}
+
 // updateReadme rewrites the text between the compat:start / compat:end markers
 // in README.md. A missing marker pair is reported but not fatal.
 func updateReadme(path string, m Matrix) error {
@@ -632,10 +657,12 @@ func updateReadme(path string, m Matrix) error {
 	}
 	std, ext := m.Summary["stdlib"], m.Summary["external"]
 	block := fmt.Sprintf("<!-- compat:start -->\n"+
-		"Stdlib: %d/%d packages fully pass; external: %d/%d fully pass (as of %s).\n"+
-		"See the [full matrix](compat/README.md).\n"+
+		"- **Standard library:** %s\n"+
+		"- **External packages:** %s\n\n"+
+		"As of %s; see the [full matrix](compat/README.md).\n"+
+		"Tests that cannot work in an interpreter, or take too long, are skipped, with the reason.\n"+
 		"<!-- compat:end -->",
-		std.Green, std.Total, ext.Green, ext.Total, day(m.GeneratedAt))
+		describe(std), describe(ext), day(m.GeneratedAt))
 	updated := reReadme.ReplaceAllLiteralString(string(buf), block)
 	//nolint:gosec // G703: path is the operator-supplied -root/README.md, not untrusted input
 	return os.WriteFile(path, []byte(updated), 0o600)

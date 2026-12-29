@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
   "label": "go compat",
-  "message": "stdlib 159/172, ext 106/116",
+  "message": "stdlib 159/159, ext 106/116",
   "color": "brightgreen"
 }
