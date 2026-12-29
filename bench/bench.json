@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T13:57:27Z",
-  "mvm": "c9c9ab8",
+  "generatedAt": "2026-12-29T14:34:15Z",
+  "mvm": "d5d575a",
   "platform": "darwin/arm64",
   "cpu": "Apple M3 Max",
   "note": "Single-process wall time via hyperfine (--warmup 1 --min-runs 5). Numbers vary by hardware; reproduce locally with `make bench`.",
@@ -13,20 +13,20 @@
         {
           "runtime": "lua5.5",
           "version": "5.5.1",
-          "meanMs": 266.9,
-          "stddevMs": 3.1
+          "meanMs": 264.8,
+          "stddevMs": 1.2
         },
         {
           "runtime": "mvm",
-          "version": "c9c9ab8",
-          "meanMs": 700.1,
-          "stddevMs": 3.4
+          "version": "d5d575a",
+          "meanMs": 592.2,
+          "stddevMs": 1.6
         },
         {
           "runtime": "python3",
           "version": "3.15.2",
-          "meanMs": 726.1,
-          "stddevMs": 17.2
+          "meanMs": 738.5,
+          "stddevMs": 12
         }
       ]
     },
@@ -37,20 +37,20 @@
         {
           "runtime": "lua5.5",
           "version": "5.5.1",
-          "meanMs": 334.3,
-          "stddevMs": 2.7
+          "meanMs": 335.4,
+          "stddevMs": 1.2
         },
         {
           "runtime": "python3",
           "version": "3.15.2",
-          "meanMs": 557.1,
-          "stddevMs": 15.5
+          "meanMs": 549.1,
+          "stddevMs": 16.6
         },
         {
           "runtime": "mvm",
-          "version": "c9c9ab8",
-          "meanMs": 636.9,
-          "stddevMs": 1.3
+          "version": "d5d575a",
+          "meanMs": 574.7,
+          "stddevMs": 5.3
         }
       ]
     }
