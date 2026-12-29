@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -61,11 +62,42 @@ type workload struct {
 
 // hyperfineOut is the subset of hyperfine --export-json we read.
 type hyperfineOut struct {
-	Results []struct {
-		Command string  `json:"command"`
-		Mean    float64 `json:"mean"`   // seconds
-		Stddev  float64 `json:"stddev"` // seconds
-	} `json:"results"`
+	Results []hyperfineResult `json:"results"`
+}
+
+type hyperfineResult struct {
+	Mean   float64 `json:"mean"`   // seconds, before hyperfine 2
+	Stddev float64 `json:"stddev"` // seconds, before hyperfine 2
+
+	// Measurements are those of each run, since hyperfine 2.
+	Measurements []struct {
+		Wall struct {
+			Value float64 `json:"value"`
+			Unit  string  `json:"unit"`
+		} `json:"time_wall_clock"`
+	} `json:"measurements"`
+}
+
+// stats returns the mean and the standard deviation in seconds.
+func (r *hyperfineResult) stats() (mean, stddev float64, err error) {
+	mean, stddev = r.Mean, r.Stddev
+	if n := float64(len(r.Measurements)); n > 0 {
+		mean, stddev = 0, 0
+		for _, m := range r.Measurements {
+			if m.Wall.Unit != "second" {
+				return 0, 0, fmt.Errorf("hyperfine: unknown unit %q", m.Wall.Unit)
+			}
+			mean += m.Wall.Value / n
+		}
+		for _, m := range r.Measurements {
+			stddev += (m.Wall.Value - mean) * (m.Wall.Value - mean)
+		}
+		stddev = math.Sqrt(stddev / max(n-1, 1))
+	}
+	if mean <= 0 {
+		return 0, 0, errors.New("hyperfine: no times in its results")
+	}
+	return mean, stddev, nil
 }
 
 func main() {
@@ -205,11 +237,14 @@ func runOne(dir string, c cmd, runs, warmup int) (result, error) {
 	if len(h.Results) == 0 {
 		return result{}, errors.New("hyperfine produced no results")
 	}
-	r := h.Results[0]
+	mean, stddev, err := h.Results[0].stats()
+	if err != nil {
+		return result{}, err
+	}
 	return result{
 		Runtime:  c.runtime,
-		MeanMs:   round1(r.Mean * 1000),
-		StddevMs: round1(r.Stddev * 1000),
+		MeanMs:   round1(mean * 1000),
+		StddevMs: round1(stddev * 1000),
 	}, nil
 }
 
@@ -250,7 +285,7 @@ func detectCPU() string {
 			}
 		}
 	}
-	if out, err := exec.Command("sysctl", "-n", "machdep.cpu.brand_string").Output(); err == nil {
+	if out, err := exec.Command("/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string").Output(); err == nil {
 		s := strings.TrimSpace(string(out))
 		if s != "" {
 			return s
