@@ -97,6 +97,16 @@ func (p *Parser) parseExpr(in Tokens, typeStr string) (out Tokens, err error) {
 			} else {
 				// Normal field selector. Use left-associative flushing so that
 				// postfix chains like foo().Name evaluate the call before the access.
+				if _, ok := p.genFuncArgs[in[i+1].Pos]; ok && len(out) > 0 {
+					if tmpl, _, pos := p.genericFuncArg(in[i-1 : i+2]); tmpl != nil {
+						out = out[:len(out)-1] // the package
+						if err := p.emitFuncArg(tmpl, pos, &out); err != nil {
+							return out, err
+						}
+						i++
+						break
+					}
+				}
 				t.Str += in[i+1].Str
 				flushops(p.precedence(t))
 				ops = append(ops, t)
@@ -164,6 +174,14 @@ func (p *Parser) parseExpr(in Tokens, typeStr string) (out Tokens, err error) {
 			ops[len(ops)-1].Str = synthLabel(p.scope, "x"+xp)
 
 		case lang.Ident:
+			if _, ok := p.genFuncArgs[t.Pos]; ok {
+				if tmpl, _, pos := p.genericFuncArg(in[i : i+1]); tmpl != nil {
+					if err := p.emitFuncArg(tmpl, pos, &out); err != nil {
+						return out, err
+					}
+					break
+				}
+			}
 			s, sc, ok := p.Symbols.Get(t.Str, p.scope)
 			if sc == "" {
 				// Package alias: rewrite to the file-scoped key so the right import
@@ -195,6 +213,9 @@ func (p *Parser) parseExpr(in Tokens, typeStr string) (out Tokens, err error) {
 			if ok && s != nil && s.Kind == symbol.LocalVar && sc != "" && p.function != nil && !isInnerScope {
 				p.propagateCapture(t.Str, sc)
 				s.Captured = true
+			}
+			if s != nil && s.Kind == symbol.Pkg {
+				ctype = "" // of a conversion before it: uint32(n) * pkg.T{}.M()
 			}
 			if s != nil && s.Kind == symbol.Type {
 				ctype = t.Str

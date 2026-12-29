@@ -317,7 +317,12 @@ func (p *Parser) noteUnresolvableSkip(importPath, file, badImport string) {
 		return
 	}
 	p.testSkipFiles[file] = true
-	fmt.Fprintf(os.Stderr, "mvm test: skipping %s/%s: cannot resolve import %q\n", importPath, file, badImport)
+	msg := fmt.Sprintf("mvm test: skipping %s/%s: cannot resolve import %q\n", importPath, file, badImport)
+	if p.testSkipNote != nil {
+		p.testSkipNote(msg)
+		return
+	}
+	fmt.Fprint(os.Stderr, msg)
 }
 
 func (p *Parser) firstUnresolvableImport(imports []string) string {

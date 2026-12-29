@@ -623,6 +623,21 @@ func (m *Machine) bindPromotedNative(recv reflect.Value, name string) (reflect.V
 	if !synthSharedPC {
 		return reflect.Value{}, false
 	}
+	return m.bindPromoted(recv, name)
+}
+
+// lookupOrPromoted is nativeMethodLookup, also for a method that is promoted from
+// a native embed of a synth receiver, whose rtype does not have the method if there
+// is no stub of its shape.
+func (m *Machine) lookupOrPromoted(recv reflect.Value, name string) reflect.Value {
+	mv := nativeMethodLookup(m, recv, name)
+	if !mv.IsValid() {
+		mv, _ = m.bindPromoted(recv, name)
+	}
+	return mv
+}
+
+func (m *Machine) bindPromoted(recv reflect.Value, name string) (reflect.Value, bool) {
 	cv := recv
 	if cv.Kind() == reflect.Interface && !cv.IsNil() {
 		cv = cv.Elem()

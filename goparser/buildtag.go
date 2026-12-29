@@ -123,7 +123,7 @@ func (ctx *buildContext) matchTag(tag string) bool {
 	}
 	// purego/safe: mvm interprets source (no assembly, unsafe-free reflect), so
 	// the conventional pure-Go fallback tags are always satisfied.
-	if tag == "purego" || tag == "safe" {
+	if tag == "purego" || tag == "safe" || tag == "http2legacy" {
 		return true
 	}
 	return ctx.tags[tag]

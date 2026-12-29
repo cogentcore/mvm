@@ -485,6 +485,11 @@ func (p *Parser) parseTypeElems(lt Tokens) ([]mtype.TypeElem, error) {
 func (p *Parser) parseParamTypes(in Tokens, flag typeFlag) (types []*mtype.Type, vars []string, variadic bool, err error) {
 	// Parse from right to left, to allow multiple comma separated parameters of the same type.
 	list := in.Split(lang.Comma)
+	// The last of several lines has a comma too, which does not make another
+	// parameter: the frame slots follow from their number.
+	if n := len(list); n > 1 && len(list[n-1]) == 0 {
+		list = list[:n-1]
+	}
 	// sawTypeOnly tracks whether a previously-parsed (rightward) param had no
 	// name. Mixed `(name type, type)` is invalid in Go: once a type-only param
 	// appears, the rest of the list must be type-only too. This prevents a
@@ -699,6 +704,16 @@ func baseNames(scoped []string) []string {
 	return raw
 }
 
+// fieldPkgName returns the package name of the unexported fields of the struct
+// types that are being parsed. The funcs of an imported package are compiled later,
+// when pkgName is that of the program, and their types must be those of its variables.
+func (p *Parser) fieldPkgName() string {
+	if pkg := p.Packages[p.CompilingPkg]; p.CompilingPkg != "" && pkg != nil && pkg.Name != "" {
+		return pkg.Name
+	}
+	return p.pkgName
+}
+
 func (p *Parser) parseEmbeddedField(lt Tokens) (fieldType, origType *mtype.Type) {
 	isPtr := false
 	toks := lt
@@ -740,7 +755,7 @@ func (p *Parser) parseEmbeddedField(lt Tokens) (fieldType, origType *mtype.Type)
 	if IsExported(name) {
 		ft.PkgName = ""
 	} else {
-		ft.PkgName = p.pkgName
+		ft.PkgName = p.fieldPkgName()
 	}
 	ft.Base = typ
 	if isPtr {
@@ -782,8 +797,12 @@ func (p *Parser) hasFirstParam(in Tokens) bool {
 	}
 	// A generic type followed by [args] is a type instantiation (e.g. Viewer[int]),
 	// not a "name type" pair - so the ident is the type, not a param name.
+	// A generic func is no type, and [] has no type arguments: then it is the name.
 	if s.Kind == symbol.Generic && len(in) > 1 && in[1].Tok == lang.BracketBlock {
-		return false
+		if tmpl, ok := s.Data.(*genericTemplate); ok && tmpl.isFunc {
+			return true
+		}
+		return strings.TrimSpace(in[1].Block()) == ""
 	}
 	// The first ident is a known type name. If followed by tokens that start
 	// a type expression, treat the ident as a field/param name (e.g. rune [N]T).
@@ -870,7 +889,7 @@ func (p *Parser) parseStructType(in Tokens) (*mtype.Type, error) {
 			}
 			pkgPath := ""
 			if !IsExported(name) {
-				pkgPath = p.pkgName
+				pkgPath = p.fieldPkgName()
 			}
 			// A placeholder struct field lacks a final layout, defer and retry.
 			if ph := placeholderStructElem(types[i]); ph != nil {

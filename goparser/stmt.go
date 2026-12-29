@@ -129,9 +129,13 @@ func (p *Parser) sortByDeps(decls []DeferredDecl) []DeferredDecl {
 	// Key nameSet by the canonical Symbol key so it matches sym.Name from walkRefs.
 	nameSet := map[string]int{}
 	for i, decl := range decls {
-		if len(decl.Toks) >= 2 && decl.Toks[1].Tok == lang.Ident {
-			p.importingPkg = decl.PkgPath
-			nameSet[p.pkgKey(decl.Toks[1].Str)] = i
+		p.importingPkg = decl.PkgPath
+		// All names of `var a, b = f()`.
+		for j := 1; j < len(decl.Toks) && decl.Toks[j].Tok == lang.Ident; j += 2 {
+			nameSet[p.pkgKey(decl.Toks[j].Str)] = i
+			if j+1 >= len(decl.Toks) || decl.Toks[j+1].Tok != lang.Comma {
+				break
+			}
 		}
 	}
 	if len(nameSet) == 0 {
@@ -251,7 +255,7 @@ func (p *Parser) registerParamPlaceholders(sym *symbol.Symbol, scope string) {
 	if scope == "" {
 		return
 	}
-	add := func(name string) {
+	add := func(name string, typ *mtype.Type) {
 		if name == "" || name == "_" {
 			return
 		}
@@ -259,17 +263,32 @@ func (p *Parser) registerParamPlaceholders(sym *symbol.Symbol, scope string) {
 		if _, exists := p.Symbols[key]; exists {
 			return
 		}
-		p.Symbols[key] = &symbol.Symbol{Kind: symbol.LocalVar, Name: name}
+		p.Symbols[key] = &symbol.Symbol{Kind: symbol.LocalVar, Name: name, Type: typ}
 		p.Seg.Add(key)
 		p.recordDirectLocal(key)
 	}
-	for _, n := range sym.InNames {
-		add(n)
+	typeAt := func(types func(*mtype.Type) []*mtype.Type, i int) *mtype.Type {
+		if sym.Type == nil {
+			return nil
+		}
+		if ts := types(sym.Type); i < len(ts) {
+			return ts[i]
+		}
+		return nil
 	}
-	for _, n := range sym.OutNames {
-		add(n)
+	for i, n := range sym.InNames {
+		add(n, typeAt(func(t *mtype.Type) []*mtype.Type { return t.Params }, i))
 	}
-	add(sym.RecvName)
+	for i, n := range sym.OutNames {
+		add(n, typeAt(func(t *mtype.Type) []*mtype.Type { return t.Returns }, i))
+	}
+	var recvType *mtype.Type
+	if name, _, ok := strings.Cut(strings.TrimPrefix(scope, "*"), "."); ok {
+		if s, _, ok := p.symGet(name); ok && s.Kind == symbol.Type {
+			recvType = s.Type
+		}
+	}
+	add(sym.RecvName, recvType)
 }
 
 func (p *Parser) funcSymBodyScope(decl Tokens) (*symbol.Symbol, Tokens, string) {
@@ -323,15 +342,7 @@ func (p *Parser) walkRefs(toks Tokens, scope string, visit func(*symbol.Symbol))
 		}
 		// Period-prefix first: x.Foo is never a sibling-var ref to Foo.
 		if i > 0 && toks[i-1].Tok == lang.Period {
-			j := prevIdentBeforePeriod(toks, i)
-			if j < 0 {
-				continue
-			}
-			recv, _, ok := p.symGet(toks[j].Str)
-			if !ok || recv.Kind == symbol.Pkg || recv.Kind == symbol.Func {
-				continue
-			}
-			if m, _ := p.Symbols.MethodByName(recv, t.Str, p.Seg); m != nil && m.Kind == symbol.Func {
+			if m := p.methodRef(toks, i); m != nil {
 				visit(m)
 			}
 			continue
@@ -344,6 +355,79 @@ func (p *Parser) walkRefs(toks Tokens, scope string, visit func(*symbol.Symbol))
 			visit(sym)
 		}
 	}
+}
+
+// methodRef returns the symbol of the method that is selected at toks[i], or nil
+// if it is not one, or if the type of what is before the period is not known yet.
+func (p *Parser) methodRef(toks Tokens, i int) *symbol.Symbol {
+	return p.methodOf(p.operandRef(toks, i), toks[i].Str)
+}
+
+// methodOf returns the symbol of the method name of recv, or nil if there is none.
+func (p *Parser) methodOf(recv *symbol.Symbol, name string) *symbol.Symbol {
+	if recv == nil {
+		return nil
+	}
+	if m, _ := p.Symbols.MethodByName(recv, name, p.Seg); m != nil && m.Kind == symbol.Func {
+		return m
+	}
+	return nil
+}
+
+// operandRef returns a symbol with the type of the operand before the period of
+// the selector at toks[i], or nil if it is a package, or not known yet. The operand
+// is a name, a field, new(T), or a call of a function or method, as in a chain.
+func (p *Parser) operandRef(toks Tokens, i int) *symbol.Symbol {
+	j := prevIdentBeforePeriod(toks, i)
+	if j < 0 {
+		return nil
+	}
+	called := toks[j+1].Tok == lang.ParenBlock
+	var ref *symbol.Symbol
+	switch {
+	case j > 0 && toks[j-1].Tok == lang.Period:
+		// Only one call for the operand: a second one makes it exponential in the
+		// length of a chain.
+		recv := p.operandRef(toks, j)
+		if ref = p.methodOf(recv, toks[j].Str); ref != nil {
+			break
+		}
+		if recv == nil || recv.Type == nil || j+1 != i-1 {
+			return nil
+		}
+		typ := recv.Type
+		if typ.IsPtr() && typ.ElemType != nil {
+			typ = typ.ElemType
+		}
+		if _, typ = typ.FieldLookup(toks[j].Str); typ == nil {
+			return nil
+		}
+		return &symbol.Symbol{Kind: symbol.Value, Type: typ}
+	case called && toks[j].Str == "new":
+		arg, err := p.scanBlock(toks[j+1].Token, false)
+		if err != nil || len(arg) != 1 || arg[0].Tok != lang.Ident {
+			return nil
+		}
+		if ref, _, _ = p.symGet(arg[0].Str); ref == nil || ref.Kind != symbol.Type || ref.Type == nil {
+			return nil
+		}
+		return &symbol.Symbol{Kind: symbol.Value, Type: ref.Type}
+	default:
+		ref, _, _ = p.symGet(toks[j].Str)
+	}
+	switch {
+	case ref == nil || ref.Kind == symbol.Pkg:
+		return nil
+	case ref.Kind != symbol.Func:
+		return ref
+	case !called || ref.Type == nil:
+		return nil
+	}
+	typ := funcReturnType(ref.Type)
+	if typ == nil {
+		return nil
+	}
+	return &symbol.Symbol{Kind: symbol.Value, Type: typ}
 }
 
 func prevIdentBeforePeriod(toks Tokens, idx int) int {

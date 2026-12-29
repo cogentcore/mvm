@@ -1543,9 +1543,15 @@ func (t *Type) layout() layout {
 	case reflect.Slice:
 		return layout{3 * ptrSize, ptrSize}
 	case reflect.Array:
+		if t.ElemType == nil && t.Rtype != nil { // of a bridged package
+			return layout{t.Rtype.Size(), uintptr(t.Rtype.Align())}
+		}
 		el := t.ElemType.layout()
 		return layout{el.size * uintptr(t.ArrayLen), el.align}
 	case reflect.Struct:
+		if len(t.Fields) == 0 && t.Rtype != nil {
+			return layout{t.Rtype.Size(), uintptr(t.Rtype.Align())}
+		}
 		return structLayout(t.Fields)
 	}
 	return layout{}

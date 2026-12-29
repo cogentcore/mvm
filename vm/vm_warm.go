@@ -106,22 +106,9 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
 			return coldContinue, false, nil
 		}
-		if elem.Kind() == reflect.Func && elem.CanAddr() {
-			// *p = f: wrap the mvm func value into a Go func (reflect.Set
-			// rejects the Closure/code-address representation).
-			m.setFuncField(elem, val)
+		if !m.setElem(elem, val) {
 			break
 		}
-		if elem.Kind() == reflect.Interface {
-			// *p = iface into a narrow interface (*error): an interface{} box is
-			// not assignable, so reuse assignSlot's bridge/unwrap (elem is settable).
-			cell := Value{ref: elem}
-			if dst, src := &cell, val; !assignSlotNum(dst, src) {
-				m.assignSlot(dst, src)
-			}
-			break
-		}
-		numSet(elem, val)
 		// Update the .num cache of any stack slot whose ref shares the
 		// same underlying address, so fused GetLocal*Imm instructions and
 		// num-first reads see the updated value. Scan ALL frames on the
@@ -219,6 +206,9 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 	case IfaceCall:
 		methodID := int(c.A)
 		if !mem[sp].IsIface() {
+			mem[sp] = unwrapEmbedSynth(mem[sp], m.MethodNames[methodID])
+		}
+		if !mem[sp].IsIface() {
 			// A native value whose concrete rtype maps back to an
 			// interpreted *Type carrying a compiled method (e.g. an
 			// interpreted struct round-tripped through encoding/gob into an
@@ -283,7 +273,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 				mem[sp] = Value{ref: mv}
 				break
 			}
-			rv := nativeMethodLookup(m, recvRV, methodName)
+			rv := m.lookupOrPromoted(recvRV, methodName)
 			if !rv.IsValid() && recvHint != 0 {
 				// Numeric value lost its named type (e.g. time.Duration stored as int64).
 				// Convert to the named type encoded in B-1 and retry the method lookup.
@@ -318,7 +308,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 				mem[sp] = Value{ref: mv}
 				break
 			}
-			mem[sp] = Value{ref: nativeMethodLookup(m, rv, m.MethodNames[methodID])}
+			mem[sp] = Value{ref: m.lookupOrPromoted(rv, m.MethodNames[methodID])}
 			break
 		}
 		method := methodTyp.Methods[methodID]
@@ -372,7 +362,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 					mem[sp] = Value{ref: mv}
 					outcome = outNative
 				} else {
-					mem[sp] = Value{ref: nativeMethodLookup(m, rv, m.MethodNames[methodID])}
+					mem[sp] = Value{ref: m.lookupOrPromoted(rv, m.MethodNames[methodID])}
 					outcome = outNative
 				}
 				break
@@ -388,6 +378,13 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 		}
 		if outcome == outNative {
 			break
+		}
+		if ref := ifc.Val.ref; !method.PtrRecv && len(method.Path) == 0 && ref.Kind() == reflect.Pointer && ref.IsNil() {
+			// A method of T called on a nil *T.
+			m.raiseNilDeref()
+			ip = m.stageUnwind(ip, fp, mem)
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			return coldContinue, false, nil
 		}
 		codeAddr := int(m.globals[method.Index].num)
 		// Build a closure with the concrete receiver as Heap[0], replacing the
@@ -624,7 +621,13 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 				switch {
 				case dtyp.IsInterface() && dtyp.Rtype.NumMethod() > 0:
 					// Genuine native interface: its rtype carries the method set.
+					// That of an interpreted type lacks the methods without a stub
+					// of their shape, so consult mvm's tables for it.
 					matched = concrete.Type().Implements(dtyp.Rtype)
+					if !matched {
+						ct := m.typeByRtype(concrete.Type())
+						matched = ct != nil && ct.Implements(dtyp)
+					}
 				case dtyp.IsInterface():
 					// Interpreted (or empty) interface target: dtyp.Rtype is the
 					// methodless interface{} placeholder, so reflect.Implements would
@@ -974,4 +977,26 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 	}
 	m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
 	return coldNext, false, nil
+}
+
+// setElem sets the element elem of a pointer to val. It reports whether elem is
+// of a plain kind, of which stack slots can have the number too.
+func (m *Machine) setElem(elem reflect.Value, val Value) bool {
+	switch {
+	case elem.Kind() == reflect.Func && elem.CanAddr():
+		// *p = f: wrap the mvm func value into a Go func (reflect.Set
+		// rejects the Closure/code-address representation).
+		m.setFuncField(elem, val)
+		return false
+	case elem.Kind() == reflect.Interface:
+		// *p = iface into a narrow interface (*error): an interface{} box is
+		// not assignable, so reuse assignSlot's bridge/unwrap (elem is settable).
+		cell := Value{ref: elem}
+		if !assignSlotNum(&cell, val) {
+			m.assignSlot(&cell, val)
+		}
+		return false
+	}
+	numSet(elem, val)
+	return true
 }

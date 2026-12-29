@@ -339,7 +339,7 @@ func (p *Parser) hasUnboundTP(t *mtype.Type, tpNames map[string]bool, inferred m
 			}
 		}
 		return false
-	case reflect.Struct:
+	case reflect.Struct, reflect.Interface:
 		if !isGenericInstance(t) {
 			break
 		}
@@ -492,6 +492,29 @@ func (p *Parser) unifyTP(pType, argType *mtype.Type, tpNames map[string]bool, in
 			}
 		}
 		return ok
+	case reflect.Interface:
+		// The interface type of a parameter can be another instance of the type of the
+		// argument (Hasher[T] of Hasher[int]), or one that the argument implements, so
+		// that the type arguments are in the signatures of its methods.
+		if !isGenericInstance(pType) || seen[pType] {
+			break
+		}
+		pArgs, aArgs := p.instArgs[pType.Name], p.instArgs[argType.Name]
+		if pArgs != nil && len(pArgs) == len(aArgs) && p.instOwner[pType.Name] == p.instOwner[argType.Name] {
+			ok := true
+			for i := range pArgs {
+				if !p.unifyTP(pArgs[i], aArgs[i], tpNames, inferred, seen) {
+					ok = false
+				}
+			}
+			return ok
+		}
+		if seen == nil {
+			seen = map[*mtype.Type]bool{}
+		}
+		seen[pType] = true
+		p.unifyMethods(pType, argType, tpNames, inferred, seen)
+		return true
 	}
 	// Leaf: bind if this is a type-param ident; otherwise a concrete leaf
 	// with no binding to make. A pkg-qualified named type is never a type
@@ -589,6 +612,11 @@ func constructFromShape(shape *mtype.Type, tpSet, inferred map[string]*mtype.Typ
 			return derive.PointerTo(elem)
 		}
 		return nil
+	}
+	if shape.Kind() == reflect.Slice && shape.Name == "" {
+		if elem := constructFromShape(shape.ElemType, tpSet, inferred); elem != nil {
+			return derive.SymSlice(elem)
+		}
 	}
 	// No type-param leaves remain: the shape is already a concrete type.
 	if !shapeContainsTypeParam(shape, tpSet) {

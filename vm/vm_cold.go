@@ -656,12 +656,17 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		mem[sp] = ValueOf(mem[sp-1-int(c.A)].ref.Cap())
 
 	case PtrNew:
-		typ := m.globals[int(c.A)].ref.Type()
+		ptr := reflect.New(m.globals[int(c.A)].ref.Type())
+		if c.B == 1 {
+			m.setElem(ptr.Elem(), mem[sp])
+			mem[sp] = Value{ref: ptr}
+			break
+		}
 		if sp+1 >= len(mem) {
 			mem = growStack(mem, sp, 1)
 		}
 		sp++
-		mem[sp] = Value{ref: reflect.New(typ)}
+		mem[sp] = Value{ref: ptr}
 
 	case SetS:
 		n := int(c.A)

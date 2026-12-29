@@ -34,7 +34,10 @@ type Parser struct {
 	stdlibfs        fs.FS                             // fallback filesystem for embedded stdlib sources
 	remotefs        fs.FS                             // last-resort filesystem (e.g. network module proxy)
 	testSrcFS       fs.FS                             // test-only fs for bridged-stdlib *_test.go sources
+	genFuncArgs     map[int][]*mtype.Type             // the type arguments of the generic functions that are arguments, by position
+	tpPlaceholders  map[string]*mtype.Type            // the type parameters of the declaration that is parsed, by name
 	testSkipFiles   map[string]bool                   // basenames of bridged-stdlib test files to skip
+	testSkipNote    func(msg string)                  // gets the message about a skipped test file; nil prints it
 	includeTests    bool                              // include _test.go files when loading package sources
 	externalTests   []PackageSource                   // external `package X_test` files for `mvm test`
 	importRemaining []DeferredDecl                    // code-gen declarations from imported source packages
@@ -277,6 +280,10 @@ func (p *Parser) SetTestSourceFS(fsys fs.FS) {
 func (p *Parser) SetTestSkipFiles(names map[string]bool) {
 	p.testSkipFiles = names
 }
+
+// SetTestSkipNote sets the function that gets the message about a test file that
+// is skipped because an import cannot be resolved, instead of printing it.
+func (p *Parser) SetTestSkipNote(f func(msg string)) { p.testSkipNote = f }
 
 // WithImportingPkg sets p.importingPkg to pkg and returns a function that restores the previous value.
 func (p *Parser) WithImportingPkg(pkg string) func() {

@@ -115,7 +115,7 @@ const (
 	Panic                   // v -- ; pop value, start stack unwinding
 	PanicUnwind             // -- ; sentinel: handle panic stack unwinding
 	Pop                     // v --
-	PtrNew                  // -- ptr ; ptr = new(T), type at mem[$0]
+	PtrNew                  // [v] -- ptr ; ptr = new(T), type at mem[$0], with the value v if $1 is 1
 	Pull                    // a -- a s n; pull iterator next and stop function
 	Pull2                   // a -- a s n; pull iterator next and stop function
 	Push                    // -- v
@@ -421,6 +421,8 @@ type Machine struct {
 	panicInfo     *PanicError // (source pos + mvm stack) captured at panic before unwind
 	panicReraised bool        // panicInfo was adopted from a re-entrant run via invokeNative
 	goexiting     bool        // true while unwinding due to runtime.Goexit (recover sees no panic)
+	goexited      bool        // true after that, until the native caller of this run exits too
+	goPanicking   bool        // true while a Go panic, not an mvm one, goes through runLoop
 
 	baseCodeLen int  // len(code) before Run() appends sentinel instructions
 	running     bool // a Run is active; re-entrant runs keep it set
@@ -506,9 +508,11 @@ func indexedIter(fp int, v Value, two bool) (iterEntry, bool) {
 	switch v.ref.Kind() {
 	case reflect.Slice, reflect.Array:
 		return iterEntry{fp: fp, indexed: true, seq: v.ref, n: v.ref.Len()}, true
-	case reflect.Int:
-		if !two && v.ref.Type() == zint.Type() {
-			return iterEntry{fp: fp, indexed: true, n: int(v.num)}, true
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		// The variable keeps its own type (see assignSlotNum).
+		if n := int64(v.num); !two && int64(int(n)) == n && (n >= 0 || v.ref.CanInt()) {
+			return iterEntry{fp: fp, indexed: true, n: int(n)}, true
 		}
 	}
 	return iterEntry{}, false
@@ -846,10 +850,33 @@ func (m *Machine) execConvert(c *Instruction, mem []Value, sp int) {
 
 	case srcKind == reflect.String && dstKind == reflect.Slice && dstType.Elem().Kind() == reflect.Uint8:
 		b := reflect.ValueOf([]byte(v.ref.String()))
-		if b.Type() != dstType {
+		switch {
+		case b.Type() == dstType:
+		case b.Type().ConvertibleTo(dstType):
 			b = b.Convert(dstType)
+		default:
+			// The elements are of a named byte type, which reflect does not convert to.
+			s := reflect.New(dstType)
+			s.Elem().Set(reflect.MakeSlice(dstType, b.Len(), b.Len()))
+			reflect.Copy(reflect.NewAt(b.Type(), s.UnsafePointer()).Elem(), b)
+			b = s.Elem()
 		}
 		mem[idx] = Value{ref: b}
+
+	case srcKind == reflect.String && dstKind == reflect.Slice && dstType.Elem().Kind() == reflect.Int32 &&
+		!v.ref.Type().ConvertibleTo(dstType):
+		// The same for a named rune type.
+		r := reflect.ValueOf([]rune(v.ref.String()))
+		s := reflect.New(dstType)
+		s.Elem().Set(reflect.MakeSlice(dstType, r.Len(), r.Len()))
+		reflect.Copy(reflect.NewAt(r.Type(), s.UnsafePointer()).Elem(), r)
+		mem[idx] = Value{ref: s.Elem()}
+
+	case srcKind == reflect.Slice && v.ref.Type().Elem().Kind() == reflect.Int32 && dstKind == reflect.String &&
+		!v.ref.Type().ConvertibleTo(dstType):
+		s := reflect.New(v.ref.Type())
+		s.Elem().Set(v.ref)
+		mem[idx] = Value{ref: reflect.ValueOf(string(*(*[]rune)(s.UnsafePointer())))}
 
 	case srcKind == reflect.Slice && v.ref.Type().Elem().Kind() == reflect.Uint8 && dstKind == reflect.String:
 		mem[idx] = Value{ref: reflect.ValueOf(string(v.ref.Bytes()))}
@@ -1039,6 +1066,11 @@ const nilFuncAddr = 0
 // isX. Defer header layout: isX bits 0-1, spread bit 2, narg bits 3-62, started 63.
 const DeferSpreadFlag = 4
 
+// DeferSlackShift is the position in the DeferPush B operand, above the flags, of
+// the expression slack of the function (as in Grow), which has to be left on the
+// stack after the record, as a loop can push any number of them.
+const DeferSlackShift = 3
+
 // IfaceCallDetachBit in an IfaceCall's B operand (set by the compiler for
 // defer/go) makes the native path capture the receiver by value, not alias its
 // slot. Low bits stay the recvTypeHint.
@@ -1102,7 +1134,15 @@ func (m *Machine) Run() (err error) {
 	// SetTracing/SetTraceOps don't take effect until the next Run() entry.
 	traceFlags := m.traceFlags
 
+	m.goexited = false
+	inLoop := false
 	defer func() {
+		// Native code called runtime.Goexit, as t.FailNow and t.SkipNow do: it goes
+		// on after this has run the interpreted defers.
+		if inLoop && !m.goPanicking {
+			m.unwindGoexit(traceFlags, panicAddr, deferRetAddr, deferRetBits)
+		}
+		m.goPanicking = false
 		if sentAppended {
 			m.code = m.code[:sentBase]
 		}
@@ -1114,10 +1154,46 @@ func (m *Machine) Run() (err error) {
 	// panic from an interpreted opcode into an mvm panic (done=false: m.ip
 	// was staged at the unwind sentinel, so defers and recover() run).
 	for {
+		inLoop = true
 		done, lerr := m.runLoop(traceFlags, panicAddr, deferRetAddr, deferRetBits)
+		inLoop = false
 		if done {
 			return lerr
 		}
+	}
+}
+
+// unwindGoexit runs the defers of all interpreted frames of this run, when its
+// goroutine exits by a runtime.Goexit in native code.
+func (m *Machine) unwindGoexit(traceFlags uint8, panicAddr, deferRetAddr int, deferRetBits word) {
+	inLoop := true
+	defer func() {
+		if inLoop && !m.goPanicking {
+			// A defer has called it again.
+			m.unwindGoexit(traceFlags, panicAddr, deferRetAddr, deferRetBits)
+		}
+	}()
+	m.goexiting, m.panicking = true, false
+	m.ip = panicAddr
+	for {
+		done, err := m.runLoop(traceFlags, panicAddr, deferRetAddr, deferRetBits)
+		if done {
+			inLoop = false
+			m.goexited = false
+			if err != nil {
+				panic(m.reentrantRunErr(err))
+			}
+			return
+		}
+	}
+}
+
+// exitIfGoexited goes on with a runtime.Goexit of interpreted code that native
+// code has called, in the native frames.
+func (m *Machine) exitIfGoexited() {
+	if m.goexited {
+		m.goexited = false
+		runtime.Goexit()
 	}
 }
 
@@ -1223,6 +1299,7 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 		m.mem, m.ip, m.fp = mem[:sp+1], ip, fp
 		if r := recover(); r != nil {
 			if !opPanicCatchable(r) {
+				m.goPanicking = true
 				panic(r)
 			}
 			m.panicking = true
@@ -2182,8 +2259,8 @@ func (m *Machine) deferPush(c *Instruction, ip int, mem []Value, fp, sp int) ([]
 	// Push 3-slot header: packed(narg/isX), prevHead link, returnIP placeholder.
 	// isX uses 2 bits: 0=VM func, 1=native reflect func, 2=builtin opcode.
 	prevHead := int(mem[fp-3].num)
-	if sp+3 >= len(mem) {
-		mem = growStack(mem, sp, 3)
+	if slack := int(c.B) >> DeferSlackShift; sp+3+slack >= len(mem) {
+		mem = growStack(mem, sp, 3+slack)
 	}
 	mem[sp+1] = Value{num: packDefer(narg, isX, spread)}
 	mem[sp+2] = Value{num: word(prevHead)}
@@ -2220,7 +2297,7 @@ func (m *Machine) panicUnwind(mem *[]Value, fp, sp, ip *int, panicAddr int) (boo
 		// Top-level: no call frame to unwind.
 		m.mem, m.ip, m.fp = *mem, 0, 0
 		if m.goexiting && !m.panicking {
-			m.goexiting = false
+			m.goexiting, m.goexited = false, true
 			return true, nil // goroutine terminated cleanly
 		}
 		return true, m.escapeErr()
@@ -2344,7 +2421,7 @@ func (m *Machine) panicUnwind(mem *[]Value, fp, sp, ip *int, panicAddr int) (boo
 		// Top of stack.
 		m.mem, m.ip, m.fp = *mem, 0, 0
 		if m.goexiting && !m.panicking {
-			m.goexiting = false
+			m.goexiting, m.goexited = false, true
 			return true, nil // goroutine terminated cleanly
 		}
 		return true, m.escapeErr()
@@ -2848,7 +2925,15 @@ type funcFieldEntry struct {
 	weak   weak.Pointer[funcRef]
 	isWeak bool
 	gen    uint64 // registration generation; lets a cleanup skip a successor at a recycled address
+
+	// self is the funcval of a strong entry. The cleanup of the entry can run after
+	// the address is in use again, but self is nil as soon as the funcval is gone.
+	self   weak.Pointer[byte]
+	isSelf bool // self is set
 }
+
+// stale reports whether e is a strong entry of a funcval that is gone.
+func (e *funcFieldEntry) stale() bool { return e.isSelf && e.self.Value() == nil }
 
 type funcFieldsTable struct {
 	mu            sync.RWMutex
@@ -2874,6 +2959,9 @@ func (t *funcFieldsTable) get(p uintptr) (Value, bool) {
 			return r.val, true
 		}
 		return Value{}, false // receiver graph collected; entry is stale
+	}
+	if e.stale() {
+		return Value{}, false
 	}
 	return e.strong, true
 }
@@ -2914,7 +3002,18 @@ func (t *funcFieldsTable) pruneStrong(p uintptr, gen uint64) {
 func (t *funcFieldsTable) cleanupStrong(fp unsafe.Pointer, gen uint64) {
 	defer func() { _ = recover() }()
 	p := uintptr(fp)
-	runtime.AddCleanup((*byte)(fp), func(g uint64) { t.pruneStrong(p, g) }, gen)
+	// AddCleanup panics or does nothing for a func that is static data, which is never
+	// collected. It must be first, as weak.Make crashes the program for such a func.
+	if runtime.AddCleanup((*byte)(fp), func(g uint64) { t.pruneStrong(p, g) }, gen) == (runtime.Cleanup{}) {
+		return
+	}
+	self := weak.Make((*byte)(fp))
+	t.mu.Lock()
+	if e, ok := t.m[p]; ok && !e.isWeak && e.gen == gen {
+		e.self, e.isSelf = self, true
+		t.m[p] = e
+	}
+	t.mu.Unlock()
 }
 
 func (t *funcFieldsTable) setWeak(p uintptr, ref *funcRef) {
@@ -3499,6 +3598,7 @@ func (m *Machine) CallFunc(fval Value, funcType reflect.Type, args []reflect.Val
 	if err := m.Run(); err != nil {
 		return nil, m.reentrantRunErr(err)
 	}
+	m.exitIfGoexited()
 	return m.collectReturns(funcType, nret), nil
 }
 
@@ -3523,6 +3623,7 @@ func (m *Machine) callPooled(fval Value, funcType reflect.Type, args []reflect.V
 	if err := m.Run(); err != nil {
 		return nil, m.reentrantRunErr(err)
 	}
+	m.exitIfGoexited()
 	return m.collectReturns(funcType, nret), nil
 }
 

@@ -1377,6 +1377,7 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 		if narg > 0 {
 			end = codeStarts[fi+1]
 		}
+		end = min(end, len(c.Code))
 		for i := end - 1; i >= start; i-- {
 			if c.Code[i].Op == vm.IfaceCall {
 				c.Code[i].B |= vm.IfaceCallDetachBit
@@ -1494,12 +1495,20 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 		case lang.Int:
 			n64, err := strconv.ParseInt(t.Str, 0, 64)
 			if err != nil {
-				// Try unsigned parse for large literals (e.g. MaxUint64).
-				u64, uerr := strconv.ParseUint(t.Str, 0, 64)
-				if uerr != nil {
+				// A large literal, such as MaxUint64, or 1<<63 for a float64: like a folded
+				// constant, it has a type that can hold it until it gets its own.
+				cv := litCval(t.Str, token.INT)
+				if cv.Kind() != constant.Int {
 					return err
 				}
-				n64 = int64(u64)
+				typ := c.Symbols["uint64"].Type
+				if goparser.OverflowsType(cv, typ) {
+					typ = c.Symbols["float64"].Type
+				}
+				val := vm.ValueOf(goparser.TypedConstValue(goparser.ConstConvert(cv, typ), typ))
+				push(&symbol.Symbol{Kind: symbol.Const, Value: val, Cval: cv, Type: c.Symbols["int"].Type})
+				c.emitConstLoad(t, val, typ)
+				break
 			}
 			n := int(n64)
 			intTyp := c.Symbols["int"].Type
@@ -2944,7 +2953,17 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 						// Patch the Grow instruction with max expression depth for bounds-check-free GetLocal.
 						if len(growPos) > 0 {
 							gp := growPos[len(growPos)-1]
-							c.Code[gp].B = int32(maxExprDepth[len(maxExprDepth)-1])
+							slack := maxExprDepth[len(maxExprDepth)-1]
+							c.Code[gp].B = int32(slack)
+							if hasDefer[len(hasDefer)-1] {
+								// In a loop, the records take more than the slack.
+								// Those of function literals have theirs already.
+								for i := gp; i < len(c.Code); i++ {
+									if in := &c.Code[i]; in.Op == vm.DeferPush && in.B>>vm.DeferSlackShift == 0 {
+										in.B |= int32(slack) << vm.DeferSlackShift
+									}
+								}
+							}
 							growPos = growPos[:len(growPos)-1]
 							maxExprDepth = maxExprDepth[:len(maxExprDepth)-1]
 							hasDefer = hasDefer[:len(hasDefer)-1]
@@ -3216,6 +3235,10 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 						case n > 0 && c.Code[n-1].Op == vm.HeapGet:
 							c.Code[n-1].Op = vm.AddrHeap
 							c.Code[n-1].B = 0
+						// An element of a slice or array: Addr has only a copy of
+						// a number.
+						case n > 0 && c.Code[n-1].Op == vm.Index:
+							c.Code[n-1].Op = vm.IndexAddr
 						default:
 							c.emit(t, vm.Addr)
 						}
@@ -3488,7 +3511,12 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 					return c.errAt(t, "range over integer permits only one iteration variable")
 				}
 				if n > 0 {
-					initRangeVar(stack[len(stack)-2], c.Symbols["int"].Type)
+					// The variable has the type of the range expression.
+					typ := vt
+					if c.isUntypedConst(topSym) {
+						typ = c.Symbols["int"].Type
+					}
+					initRangeVar(stack[len(stack)-2], typ)
 				}
 				c.emit(t, vm.Pull, pullA)
 			case reflect.Array, reflect.Slice, reflect.String:
@@ -4281,7 +4309,12 @@ func (c *Compiler) emitFoldedConst(t goparser.Token, cv constant.Value, typ *mty
 				c.emitConstLoad(t, val, typ)
 				return &symbol.Symbol{Kind: symbol.Const, Value: val, Cval: cv, Type: typ}, nil
 			}
-			// Beyond uint64: stay arbitrary-precision (Go spec).
+			// Beyond uint64: stay arbitrary-precision (Go spec), with a float64 to
+			// convert to the type that it gets.
+			ft := c.Symbols["float64"].Type
+			val := vm.ValueOf(goparser.TypedConstValue(goparser.ConstConvert(cv, ft), ft))
+			c.emitConstLoad(t, val, ft)
+			return &symbol.Symbol{Kind: symbol.Const, Value: val, Cval: cv, Type: typ}, nil
 		}
 	}
 	cv = goparser.ConstConvert(cv, typ)
@@ -4843,8 +4876,20 @@ func (c *Compiler) compileBuiltin(
 			return true, errors.New("invalid argument count for new")
 		}
 		typeSym := (*stack)[len(*stack)-1]
-		if typeSym.Kind != symbol.Type {
-			return true, c.errAt(t, "first argument to new must be a type")
+		if typeSym.Kind != symbol.Type || typeSym.Composite {
+			// new(x) of Go 1.26: a pointer to a new variable with the value of x.
+			typ := symbol.Vtype(typeSym)
+			if typ == nil && typeSym.Cval != nil {
+				typ = goparser.DefaultConstType(typeSym.Cval, c.Symbols)
+			}
+			if typ == nil {
+				return true, c.errAt(t, "argument of new has no type")
+			}
+			pop() // value
+			pop() // new symbol
+			push(&symbol.Symbol{Kind: symbol.Value, Type: derive.PointerTo(typ)})
+			c.emit(t, vm.PtrNew, c.typeSym(typ).Index, 1)
+			return true, nil
 		}
 		c.removeFnew(typeSym.Index)
 		pop() // type arg

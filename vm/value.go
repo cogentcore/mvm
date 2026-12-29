@@ -189,7 +189,20 @@ func numBits(rv reflect.Value) word {
 // Preserves the exact reflect.Type for all kinds so opcodes like MkChan can
 // recover it via ref.Type().
 func TypeValue(typ reflect.Type) Value {
-	return Value{ref: reflect.New(typ).Elem()}
+	return Value{ref: newZero(typ)}
+}
+
+// maxZeroSize is the size of the largest type that newZero allocates.
+const maxZeroSize = 1 << 32
+
+// newZero returns an addressable zero value of typ. C code translated to Go has
+// arrays that are larger than the memory, such as *(*[1 << 49]T)(p)[:n:n], of which
+// there are only pointers. The value of those only has the type, and no memory.
+func newZero(typ reflect.Type) reflect.Value {
+	if uint64(typ.Size()) > maxZeroSize {
+		return reflect.NewAt(typ, unsafe.Pointer(new(uint64))).Elem()
+	}
+	return reflect.New(typ).Elem()
 }
 
 // NewValue returns a zero value for the specified reflect.Type.
@@ -217,7 +230,7 @@ func NewValue(typ reflect.Type, arg ...int) Value {
 		// Use interface{} so reflect.Set can accept any of them.
 		return Value{ref: reflect.New(mtype.AnyRtype).Elem()}
 	}
-	return Value{ref: reflect.New(typ).Elem()}
+	return Value{ref: newZero(typ)}
 }
 
 // ValueOf returns the runtime value of v.

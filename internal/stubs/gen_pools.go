@@ -292,7 +292,37 @@ var wordShapes = []wordShape{
 	{Params: "i", Results: "ii"},  // RowsColumnTypeLength/Nullable(int) (int64/bool, bool)
 	{Params: "i", Results: "iii"}, // RowsColumnTypePrecisionScale(int) (int64, int64, bool)
 	// Without this pool Token drops and fmt.ss never satisfies fmt.ScanState.
-	{Params: "ip", Results: "piipp"}, // fmt.ScanState.Token(bool, func(rune) bool) ([]byte, error)
+	{Params: "ip", Results: "piipp"},           // fmt.ScanState.Token(bool, func(rune) bool) ([]byte, error)
+	{Params: "piipii", Results: ""},            // cipher.Block.Encrypt(dst, src []byte)
+	{Params: "iipp", Results: ""},              // draw.Image.Set(int, int, color.Color)
+	{Params: "p", Results: "pii"},              // http.CookieJar.Cookies(*url.URL) []*http.Cookie
+	{Params: "ppii", Results: ""},              // http.CookieJar.SetCookies(*url.URL, []*http.Cookie)
+	{Params: "pppiipp", Results: "piipp"},      // crypto.Signer.Sign(io.Reader, []byte, crypto.SignerOpts) ([]byte, error)
+	{Params: "piipiipiipii", Results: "pii"},   // cipher.AEAD.Seal, which only fits on arm64
+	{Params: "piipiipiipii", Results: "piipp"}, // cipher.AEAD.Open, which only fits on arm64
+	// The most common ones that the report has for the tests of the standard library
+	// and the packages of the compatibility matrix.
+	{Params: "p", Results: "p", Size: 128}, // func(*T) *T
+	{Params: "pp", Results: "p"},           // func(io.Reader) *T
+	{Params: "pi", Results: "pi"},          // func(string) string
+	{Params: "pi", Results: "pp"},          // func(string) error
+	{Params: "pi", Results: "pii"},         // func(string) (string, bool)
+	{Params: "pi", Results: "pipp"},        // fs.ReadLinkFS.ReadLink(string) (string, error)
+	{Params: "pii", Results: "i"},          // func([]byte) bool
+	{Params: "pii", Results: "pi"},         // func([]byte) string
+	{Params: "pii", Results: "piipp"},      // func([]byte) ([]byte, error)
+	{Params: "", Results: "pipp"},          // func() (string, error)
+	{Params: "pip", Results: ""},           // func(string, *T)
+	{Params: "pipi", Results: "pi"},        // func(string, string) string
+	{Params: "pipi", Results: "pp"},        // func(string, string) error
+	{Params: "pipii", Results: "pp"},       // func(string, ...any) error
+	{Params: "pppp", Results: "i"},         // func(any, any) bool
+	{Params: "pp", Results: "piipp"},       // func(any) ([]byte, error)
+	{Params: "pp", Results: "pi"},          // func(any) string
+	{Params: "ip", Results: ""},            // func(int, *T)
+	// Methods of net/rpc services: func(T1, *T2) error.
+	{Params: "ip", Results: "pp"},  // func(int, *T) error
+	{Params: "pip", Results: "pp"}, // func(string, *T) error
 }
 
 // wordShape is one ABI word-class shape. Params and Results are flat class

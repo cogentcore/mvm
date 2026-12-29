@@ -81,6 +81,43 @@ func main() {
 	}
 }
 
+// The funcs of an imported package are compiled after its variables: the struct
+// types without a name in both must be the same.
+func TestImportedAnonStructType(t *testing.T) {
+	url, _ := startFakeProxy(t, remoteModule{
+		path:    "example.com/x/lohi",
+		version: "v1.0.0",
+		files: map[string]string{
+			"go.mod": "module example.com/x/lohi\n",
+			"lohi.go": `package lohi
+
+var lohi [3]struct{ lo, hi int }
+
+func init() {
+	for i := range 3 {
+		x := &lohi[i]
+		x.lo, x.hi = i, i*2
+	}
+}
+
+func Hi() int { return lohi[2].hi }
+`,
+		},
+	})
+	var stdout, stderr bytes.Buffer
+	i := interp.NewInterpreter(golang.GoSpec)
+	i.ImportPackageValues(stdlib.Values)
+	i.SetIO(os.Stdin, &stdout, &stderr)
+	i.SetRemoteFS(modfs.New(modfs.Options{Proxy: url}))
+	src := "package main\n\nimport \"example.com/x/lohi\"\n\nfunc main() { println(lohi.Hi()) }\n"
+	if _, err := i.Eval("test", src); err != nil {
+		t.Fatalf("Eval: %v", err)
+	}
+	if got := stdout.String() + stderr.String(); got != "4\n" {
+		t.Errorf("got %q, want 4", got)
+	}
+}
+
 func TestCrossUnitFuncValueAddress(t *testing.T) {
 	i := newAutoImportInterp(t)
 	// Unit 1: an init func leaves init-call shims in m.code after the run.

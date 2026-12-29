@@ -1592,6 +1592,9 @@ func (p *Parser) parseVarLine(in Tokens) (out Tokens, err error) {
 		if err != nil {
 			return out, err
 		}
+		if len(vars) == 2 {
+			setCommaOkForm(toks)
+		}
 		out = append(out, toks...)
 		if undefinedType {
 			out = append(out, newToken(lang.Define, "", in[0].Pos, len(vars)))

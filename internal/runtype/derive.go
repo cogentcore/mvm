@@ -86,6 +86,11 @@ func buildPointerTo(elem reflect.Type, elemRT *abiType) reflect.Type {
 
 	intRT := rtypePtr(reflect.TypeFor[*int]())
 	registerLayout(&b.abiType, intRT)
+	if elem.Name() == "" && IsSynth(elem) && elemRT.PtrToThis == 0 {
+		// reflect.PointerTo and reflect.New give this *T then. A named elem can
+		// get one with methods later (see ReservePtrMethods).
+		elemRT.PtrToThis = addReflectOff(unsafe.Pointer(&b.abiType))
+	}
 	return asReflectType(&b.abiType)
 }
 

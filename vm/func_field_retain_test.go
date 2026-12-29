@@ -3,6 +3,7 @@ package vm
 import (
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 	"weak"
@@ -130,5 +131,35 @@ func TestFuncFieldStrongCleanup(t *testing.T) {
 	}
 	if !pruned {
 		t.Error("strong entry not pruned after funcval collection")
+	}
+}
+
+// The entry of a funcval that is gone is not used, even before its cleanup runs,
+// when the address can be that of another func already. A func that is static data
+// has no cleanup, nor a weak pointer, which would crash the program.
+func TestFuncFieldStrongStale(t *testing.T) {
+	tbl := newFuncFieldsTable()
+	p := uintptr(0x1000)
+	self := weak.Make(new(byte))
+	for range 100 {
+		runtime.GC()
+		if self.Value() == nil {
+			break
+		}
+	}
+	if self.Value() != nil {
+		t.Skip("weak pointer not cleared")
+	}
+	tbl.m[p] = funcFieldEntry{strong: Value{num: 1}, self: self, isSelf: true}
+	if got, ok := tbl.get(p); ok {
+		t.Errorf("got the entry of a func that is gone: %v", got.num)
+	}
+
+	static := reflect.New(reflect.TypeFor[func(string) string]()).Elem()
+	static.Set(reflect.ValueOf(strings.ToUpper))
+	fp := funcValueUnsafe(static)
+	tbl.cleanupStrong(fp, tbl.setStrongKeep(uintptr(fp), Value{num: 2}))
+	if got, ok := tbl.get(uintptr(fp)); !ok || got.num != 2 {
+		t.Errorf("static func: got %v %v, want 2 true", got.num, ok)
 	}
 }

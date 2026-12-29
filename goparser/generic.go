@@ -3,6 +3,7 @@ package goparser
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -187,6 +188,9 @@ func (p *Parser) checkConstraints(tmpl *genericTemplate, typeArgs []*mtype.Type,
 		}
 	}
 	for i, tp := range tmpl.typeParams {
+		if shapeContainsTypeParam(typeArgs[i], p.tpPlaceholders) {
+			continue // a type parameter, as in [E enc, D dec[E]]: its own args are checked
+		}
 		if err := p.checkConstraint(tp.constraint, typeArgs[i], typeArgs, tpArgs, callPos); err != nil {
 			return err
 		}
@@ -499,9 +503,20 @@ func (p *Parser) bindTypeParams(params []typeParam, typeArgs []*mtype.Type) func
 }
 
 func (p *Parser) bindTypeParamPlaceholders(params []typeParam) func() {
-	return p.bindTypeParamSyms(params, func(_ int, tp typeParam) *symbol.Symbol {
-		return &symbol.Symbol{Kind: symbol.Type, Name: tp.name, Type: &mtype.Type{Name: tp.name, Rtype: mtype.AnyRtype}}
+	saved := p.tpPlaceholders
+	p.tpPlaceholders = maps.Clone(saved)
+	if p.tpPlaceholders == nil {
+		p.tpPlaceholders = map[string]*mtype.Type{}
+	}
+	restore := p.bindTypeParamSyms(params, func(_ int, tp typeParam) *symbol.Symbol {
+		typ := &mtype.Type{Name: tp.name, Rtype: mtype.AnyRtype}
+		p.tpPlaceholders[tp.name] = typ
+		return &symbol.Symbol{Kind: symbol.Type, Name: tp.name, Type: typ}
 	})
+	return func() {
+		restore()
+		p.tpPlaceholders = saved
+	}
 }
 
 // maxInstDepth bounds the nesting depth of in-progress instantiations.
@@ -892,6 +907,13 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 		expr  Tokens
 	}
 	var deferred []deferredArg
+	type genFunc struct {
+		tmpl  *genericTemplate
+		sym   *symbol.Symbol
+		pType *mtype.Type
+		pos   int
+	}
+	var genFuncs []genFunc
 	for i, argExpr := range args {
 		if len(argExpr) == 0 {
 			continue
@@ -906,6 +928,10 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 				pType = pType.ElemType
 			}
 		default:
+			continue
+		}
+		if fn, sym, pos := p.genericFuncArg(argExpr); fn != nil && pType.IsFunc() {
+			genFuncs = append(genFuncs, genFunc{fn, sym, pType, pos})
 			continue
 		}
 		if !p.hasUnboundTypeParam(pType, tpNames, inferred) {
@@ -930,6 +956,45 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 		p.unifyTypeParam(pType, argTyp, tpNames, inferred)
 	}
 
+	p.inferFromConstraints(tmpl, tpNames, inferred)
+
+	// A generic function as an argument is instantiated from the type of its
+	// parameter: slices.SortFunc(s, slices.Compare).
+	for _, g := range genFuncs {
+		if err := p.inferFuncArg(g.tmpl, g.sym, g.pType, tmpl, inferred, g.pos); err != nil {
+			return nil, err
+		}
+		p.unifyTypeParam(g.pType, p.genericArgType(g.tmpl, g.sym, p.genFuncArgs[g.pos]), tpNames, inferred)
+		p.inferFromConstraints(tmpl, tpNames, inferred)
+	}
+
+	// Fallback: any type param still unbound after the constraint pass takes a
+	// deferred untyped-constant arg's default type (Go's rule when no typed arg
+	// or constraint fixes it, e.g. F(5) -> int).
+	for _, d := range deferred {
+		if !p.hasUnboundTypeParam(d.pType, tpNames, inferred) {
+			continue
+		}
+		if argTyp := p.inferExprType(d.expr); argTyp != nil {
+			p.unifyTypeParam(d.pType, argTyp, tpNames, inferred)
+		}
+	}
+
+	// Build ordered type args matching tmpl.typeParams.
+	typeArgs := make([]*mtype.Type, len(tmpl.typeParams))
+	for i, tp := range tmpl.typeParams {
+		t, ok := inferred[tp.name]
+		if !ok {
+			return nil, posErr("cannot infer type parameter %s", tp.name)
+		}
+		typeArgs[i] = t
+	}
+	return typeArgs, nil
+}
+
+// inferFromConstraints binds the type parameters of tmpl that follow from the
+// constraints and those that are already bound.
+func (p *Parser) inferFromConstraints(tmpl *genericTemplate, tpNames map[string]bool, inferred map[string]*mtype.Type) {
 	// Second pass: for type parameters that never appear directly as a
 	// parameter type (e.g. E in Equal[S ~[]E, E comparable](s1, s2 S)),
 	// unpack any sibling's composite approx-constraint (~[]E, ~map[K]V)
@@ -951,6 +1016,10 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 				}
 				if t := unpackConstraint(other.constraint, tp.name, ot); t != nil {
 					inferred[tp.name] = t
+					progress = true
+					break
+				}
+				if p.unifyConstraintMethods(other.constraint, ot, tpNames, inferred); inferred[tp.name] != nil {
 					progress = true
 					break
 				}
@@ -982,29 +1051,170 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 			}
 		}
 	}
+}
 
-	// Fallback: any type param still unbound after the constraint pass takes a
-	// deferred untyped-constant arg's default type (Go's rule when no typed arg
-	// or constraint fixes it, e.g. F(5) -> int).
-	for _, d := range deferred {
-		if !p.hasUnboundTypeParam(d.pType, tpNames, inferred) {
+// genericFuncArg returns the generic function that the argument of a call is, if
+// it is only its name, without type arguments, with the position of the name.
+func (p *Parser) genericFuncArg(arg Tokens) (*genericTemplate, *symbol.Symbol, int) {
+	switch {
+	case len(arg) == 1 && arg[0].Tok == lang.Ident:
+		if gs, tmpl, ok := p.genericSym(arg[0].Str); ok && tmpl.isFunc {
+			return tmpl, gs, arg[0].Pos
+		}
+	case len(arg) == 3 && arg[0].Tok == lang.Ident && arg[1].Tok == lang.Period && arg[2].Tok == lang.Ident:
+		ps := p.Symbols[arg[0].Str]
+		if as, _, ok := p.pkgAlias(arg[0].Str, arg[0].Pos); ok {
+			ps = as
+		}
+		if ps == nil || ps.Kind != symbol.Pkg {
+			break
+		}
+		if gs := p.Symbols[ps.PkgPath+"."+arg[2].Str]; gs != nil && gs.Kind == symbol.Generic {
+			if tmpl := gs.Data.(*genericTemplate); tmpl.isFunc {
+				return tmpl, gs, arg[2].Pos
+			}
+		}
+	}
+	return nil, nil, 0
+}
+
+// inferFuncArg records the type arguments of the generic function fn, which is
+// the argument at pos of a call of tmpl, for its parameter with the type pType.
+func (p *Parser) inferFuncArg(fn *genericTemplate, fnSym *symbol.Symbol, pType *mtype.Type, tmpl *genericTemplate, inferred map[string]*mtype.Type, pos int) error {
+	if fnSym.Type == nil {
+		return p.undef(fn.name, Token{Token: scan.Token{Pos: pos}})
+	}
+	outer := make(map[string]*mtype.Type, len(tmpl.typeParams))
+	for _, tp := range tmpl.typeParams {
+		outer[tp.name] = nil
+	}
+	names := make(map[string]bool, len(fn.typeParams))
+	for _, tp := range fn.typeParams {
+		names[tp.name] = true
+	}
+	bound := map[string]*mtype.Type{}
+	for i, pt := range fnSym.Type.Params {
+		if at := pType.ParamType(i); at != nil {
+			p.unifyTypeParam(pt, constructFromShape(at, outer, inferred), names, bound)
+		}
+	}
+	p.inferFromConstraints(fn, names, bound)
+	args := make([]*mtype.Type, len(fn.typeParams))
+	for i, tp := range fn.typeParams {
+		if args[i] = bound[tp.name]; args[i] == nil {
+			return p.errAt(Token{Token: scan.Token{Pos: pos}}, "cannot infer type parameter %s", tp.name)
+		}
+	}
+	if p.genFuncArgs == nil {
+		p.genFuncArgs = map[int][]*mtype.Type{}
+	}
+	p.genFuncArgs[pos] = args
+	return nil
+}
+
+// genericArgType returns the type of the results of the generic function fn with
+// the given type arguments, as a func type without parameters.
+func (p *Parser) genericArgType(fn *genericTemplate, fnSym *symbol.Symbol, args []*mtype.Type) *mtype.Type {
+	bound := make(map[string]*mtype.Type, len(args))
+	for i, tp := range fn.typeParams {
+		bound[tp.name] = args[i]
+	}
+	t := *fnSym.Type
+	t.Params, t.Returns = nil, nil
+	for _, r := range fnSym.Type.Returns {
+		t.Returns = append(t.Returns, constructFromShape(r, bound, bound))
+	}
+	return &t
+}
+
+// emitFuncArg instantiates the generic function at pos, which is an argument that
+// inferFuncArg has inferred the type arguments of.
+func (p *Parser) emitFuncArg(tmpl *genericTemplate, pos int, out *Tokens) error {
+	args := p.genFuncArgs[pos]
+	instToks, mname, err := p.instantiate(tmpl, args, Token{Token: scan.Token{Pos: pos}})
+	if err != nil {
+		return err
+	}
+	return p.emitGenericFunc(tmpl, instToks, mname, pos, out, args)
+}
+
+// unifyConstraintMethods binds type parameters from the signatures of the methods
+// of an interface constraint, which the type argument has too: with the constraint
+// interface{ Key() K }, a type argument with a method Key() string has K = string.
+func (p *Parser) unifyConstraintMethods(c tpConstraint, arg *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type) {
+	for _, e := range c.elems {
+		if e.kind == elemInterface && e.typ != nil {
+			p.unifyMethods(e.typ, arg, tpNames, inferred, nil)
+		}
+	}
+}
+
+// unifyMethods binds type parameters from the signatures of the methods of the
+// interface type iface, and of those that arg has with the same names.
+func (p *Parser) unifyMethods(iface, arg *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type, seen map[*mtype.Type]bool) {
+	iface.EnsureIfaceMethods()
+	for _, im := range iface.IfaceMethods {
+		if im.Sig == nil || !p.hasUnboundTypeParam(im.Sig, tpNames, inferred) {
 			continue
 		}
-		if argTyp := p.inferExprType(d.expr); argTyp != nil {
-			p.unifyTypeParam(d.pType, argTyp, tpNames, inferred)
+		if sig := p.methodType(arg, im.Name); sig != nil {
+			p.unifyTP(im.Sig, sig, tpNames, inferred, seen)
 		}
 	}
+}
 
-	// Build ordered type args matching tmpl.typeParams.
-	typeArgs := make([]*mtype.Type, len(tmpl.typeParams))
-	for i, tp := range tmpl.typeParams {
-		t, ok := inferred[tp.name]
-		if !ok {
-			return nil, posErr("cannot infer type parameter %s", tp.name)
-		}
-		typeArgs[i] = t
+// methodType returns the type of the method value x.name for an x of type t, or
+// nil if it has no such method.
+func (p *Parser) methodType(t *mtype.Type, name string) *mtype.Type {
+	if ms, _ := p.Symbols.MethodByName(&symbol.Symbol{Kind: symbol.Type, Name: t.Name, Type: t}, name, p.Seg); ms != nil {
+		return ms.Type
 	}
-	return typeArgs, nil
+	st := t
+	if st.Kind() == reflect.Pointer {
+		st = st.Elem()
+		// A method with a pointer receiver has the key "*T.name".
+		if ms, _ := p.Symbols.MethodByName(&symbol.Symbol{Kind: symbol.Type, Name: "*" + st.Name, Type: st}, name, p.Seg); st.Name != "" && ms != nil {
+			return ms.Type
+		}
+	}
+	// Interface receiver: methods live in IfaceMethods, not as method decls,
+	// so MethodByName misses them. Return the declared method signature so a
+	// method value `iface.M` types as its func -- callFuncType reads its return
+	// tuple for a multi-value `a, b := iface.M()` define. Mirrors the Call case.
+	if st.IsInterface() {
+		st.EnsureIfaceMethods()
+		for _, im := range st.IfaceMethods {
+			if im.Name != name {
+				continue
+			}
+			if im.Sig != nil {
+				return im.Sig
+			}
+			if im.Rtype != nil {
+				return &mtype.Type{Rtype: im.Rtype}
+			}
+			break
+		}
+	}
+	// Native/bridged method value (f.Readdir): bound func type from the
+	// rtype so callFuncType reads its return tuple for `a, b := f.M()`.
+	if rt := nativeRtype(t); rt != nil {
+		if m, ok := runtype.TypeMethodByName(rt, name); ok {
+			if bound := boundMethodType(m.Type); bound != nil {
+				return &mtype.Type{Rtype: bound}
+			}
+		}
+	}
+	return nil
+}
+
+// nativeRtype returns the reflect type of t. A pointer to a bridged type, as
+// *ast.File, may not have it yet.
+func nativeRtype(t *mtype.Type) reflect.Type {
+	if t.Rtype == nil && t.Kind() == reflect.Pointer && t.ElemType != nil && t.ElemType.Rtype != nil {
+		return reflect.PointerTo(t.ElemType.Rtype)
+	}
+	return t.Rtype
 }
 
 func isPtrToArray(t *mtype.Type) bool {
@@ -1061,36 +1271,8 @@ func (p *Parser) postfixType(in Tokens) (*mtype.Type, int) {
 				return ft, 1 + ln
 			}
 		}
-		if ms, _ := p.Symbols.MethodByName(&symbol.Symbol{Kind: symbol.Type, Name: leftTyp.Name, Type: leftTyp}, fieldName, p.Seg); ms != nil {
-			return ms.Type, 1 + ln
-		}
-		// Interface receiver: methods live in IfaceMethods, not as method decls,
-		// so MethodByName misses them. Return the declared method signature so a
-		// method value `iface.M` types as its func -- callFuncType reads its return
-		// tuple for a multi-value `a, b := iface.M()` define. Mirrors the Call case.
-		if structTyp.IsInterface() {
-			structTyp.EnsureIfaceMethods()
-			for _, im := range structTyp.IfaceMethods {
-				if im.Name != fieldName {
-					continue
-				}
-				if im.Sig != nil {
-					return im.Sig, 1 + ln
-				}
-				if im.Rtype != nil {
-					return &mtype.Type{Rtype: im.Rtype}, 1 + ln
-				}
-				break
-			}
-		}
-		// Native/bridged method value (f.Readdir): bound func type from the
-		// rtype so callFuncType reads its return tuple for `a, b := f.M()`.
-		if leftTyp.Rtype != nil {
-			if m, ok := runtype.TypeMethodByName(leftTyp.Rtype, fieldName); ok {
-				if bound := boundMethodType(m.Type); bound != nil {
-					return &mtype.Type{Rtype: bound}, 1 + ln
-				}
-			}
+		if mt := p.methodType(leftTyp, fieldName); mt != nil {
+			return mt, 1 + ln
 		}
 		return nil, 0
 
@@ -1317,8 +1499,8 @@ func (p *Parser) postfixType(in Tokens) (*mtype.Type, int) {
 				// Native/bridged method: read the return type from the rtype, so a
 				// chain like sig.Params().Variables() types as iter.Seq[*Var] and a
 				// generic call (slices.Collect) can infer from it.
-				if recvTyp.Rtype != nil {
-					if m, ok := runtype.TypeMethodByName(recvTyp.Rtype, member); ok && m.Type.NumOut() >= 1 {
+				if rt := nativeRtype(recvTyp); rt != nil {
+					if m, ok := runtype.TypeMethodByName(rt, member); ok && m.Type.NumOut() >= 1 {
 						return &mtype.Type{Rtype: m.Type.Out(0)}, totalLen
 					}
 				}
