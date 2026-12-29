@@ -109,3 +109,37 @@ func TestFixPtrFnewERespectsGenStart(t *testing.T) {
 		t.Errorf("prior function's FnewE was rewritten (crossed genStart): %v", c2.Code[0].Op)
 	}
 }
+
+// dropNop deletes the Nop of a retracted load, unless a position of the code
+// after it is referred to.
+func TestDropNop(t *testing.T) {
+	code := func(after ...vm.Op) *Compiler {
+		c := &Compiler{labelAtPos: map[int]bool{}}
+		c.Code = vm.Code{{Op: vm.Nop}, {Op: vm.Push}, {Op: vm.Nop}}
+		for _, op := range after {
+			c.Code = append(c.Code, vm.Instruction{Op: op})
+		}
+		c.genStart = 1
+		return c
+	}
+	if c := code(vm.GetLocal, vm.AddInt); !c.dropNop() || len(c.Code) != 4 || c.Code[2].Op != vm.GetLocal {
+		t.Errorf("Nop not deleted: %v", c.Code)
+	} else if c.dropNop() {
+		t.Errorf("Nop before genStart deleted: %v", c.Code)
+	}
+	if c := code(vm.JumpFalse, vm.GetLocal); c.dropNop() {
+		t.Error("deleted before a jump")
+	}
+	for _, pos := range []int{3, 4, 5} {
+		c := code(vm.GetLocal, vm.AddInt)
+		c.labelAtPos[pos] = true
+		if c.dropNop() {
+			t.Errorf("deleted before a label at %d", pos)
+		}
+	}
+	c := code(vm.GetLocal)
+	c.labelAtPos[2] = true // the label is then that of the next instruction
+	if !c.dropNop() {
+		t.Error("Nop at a label not deleted")
+	}
+}

@@ -410,11 +410,10 @@ type Machine struct {
 
 	// The loop state of runLoop, shared with runWarm and runCold around each
 	// call of them (see runWarm).
-	tierMem          []Value
-	tierIP, tierFP   int
-	tierSP           int
-	tierSafepointCtr uint
-	tierNarg         int
+	tierMem        []Value
+	tierIP, tierFP int
+	tierSP         int
+	tierNarg       int
 
 	panicking     bool        // true while unwinding due to panic
 	panicVal      Value       // value passed to panic()
@@ -455,6 +454,8 @@ type Machine struct {
 	life *lifetime
 
 	fault         *goroutineFault  // shared goroutine-panic sink, lazily created on first `go`
+	attended      bool             // the Call at ip has serviced callAttention
+	safepointCtr  uint             // throttles the safepoint hook on the call opcodes
 	interrupt     *atomic.Bool     // interrupt request, shared with the machines of its goroutines (see Interrupt)
 	panicFunc     func(error) bool // see SetPanicFunc
 	faultContinue bool             // policy seed copied into fault when it is created
@@ -1297,7 +1298,6 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 	sp := len(mem) - 1
 	// Extend mem to full capacity so all writes up to cap are in bounds.
 	mem = mem[:cap(mem)]
-	var safepointCtr uint // throttles the interrupt poll on the call opcodes
 
 	defer func() {
 		m.mem, m.ip, m.fp = mem[:sp+1], ip, fp
@@ -1336,14 +1336,13 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 		case Call:
 			// Safepoint for a state dump or an interrupt: covers recursion
 			// that never hits a back-edge.
-			if attention.Load() != 0 && m.attend(ip, fp, mem) {
-				ip = m.stageUnwind(ip, fp, mem)
-				continue
-			}
-			// Interrupt poll, gated so mvm run (no hook) pays only a predicted
-			// branch; off the loop back-edge so pure compute loops are unaffected.
-			if safepointHook != nil {
-				safepointCtr = m.callSafepoint(ip, fp, mem, safepointCtr)
+			if callAttention.Load() != 0 {
+				if !m.attended {
+					// This starts the opcode again: see callAttended.
+					ip = m.attendCall(ip, fp, mem)
+					continue
+				}
+				m.attended = false
 			}
 			narg := int(c.A)
 			fval := mem[sp-narg]
@@ -1461,12 +1460,9 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 			ip = nip
 			continue
 		case CallImm:
-			if attention.Load() != 0 && m.attend(ip, fp, mem) {
-				ip = m.stageUnwind(ip, fp, mem)
+			if callAttention.Load() != 0 { // see callAttended
+				mem, ip, fp, sp = m.callAttended(c, mem, ip, fp, sp)
 				continue
-			}
-			if safepointHook != nil {
-				safepointCtr = m.callSafepoint(ip, fp, mem, safepointCtr)
 			}
 			narg := int(c.B) >> 16
 			nret := int(c.B) & 0xFFFF
@@ -1510,12 +1506,9 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 		case CallImmFast:
 			// Fast-path CallImm: emitted when no callee param has reflect Kind
 			// Struct or Array, so detachByValueArgs would be a no-op.
-			if attention.Load() != 0 && m.attend(ip, fp, mem) {
-				ip = m.stageUnwind(ip, fp, mem)
+			if callAttention.Load() != 0 { // see callAttended
+				mem, ip, fp, sp = m.callAttended(c, mem, ip, fp, sp)
 				continue
-			}
-			if safepointHook != nil {
-				safepointCtr = m.callSafepoint(ip, fp, mem, safepointCtr)
 			}
 			narg := int(c.B) >> 16
 			nret := int(c.B) & 0xFFFF
@@ -1550,6 +1543,9 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 			sp += locals
 			ip = nip
 			continue
+		case IndexSetBool:
+			reflect.Indirect(mem[sp-1].ref).Index(int(mem[sp].num)).SetBool(c.A != 0)
+			sp -= 2
 		case GetLocal:
 			sp++
 			mem[sp] = mem[int(c.A)+fp-1]
@@ -1742,8 +1738,8 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 			// an interrupt, so that a loop without calls can be interrupted: a
 			// single load of attention, avoiding a per-instruction poll. The
 			// hook of the OS interrupts lives on the call opcodes.
-			if c.A < 0 && attention.Load() != 0 && m.attend(ip, fp, mem) {
-				ip = m.stageUnwind(ip, fp, mem)
+			if c.A < 0 && attention.Load() != 0 {
+				ip = m.jumpAttended(ip, fp, mem, int(c.A))
 				continue
 			}
 			ip += int(c.A)
@@ -2154,19 +2150,19 @@ func (m *Machine) runLoop(traceFlags uint8, panicAddr, deferRetAddr int, deferRe
 		// The other opcodes run in runWarm and runCold (see there). They are
 		// listed rather than left to a default so the switch stays a jump table.
 		case Addr, Deref, DerefSet, AddrLocal, AddrGlobal, EqualSet, IfaceWrap, IfaceCall, TypeAssert, TypeBranch, Next, Next2, Pull, Pull2, Slice, Slice3, Stop, BitAnd, BitOr, BitXor, BitAndNot, BitShl, BitShr, Swap, MkSlice, MkMap, Append, AppendSlice, CopySlice, DeleteMap, IndexAddr, MapIndex, MapIndexOk, MapSet, GreaterStr, LowerStr:
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			ctl, cdone, cerr := m.runWarm(c, traceFlags, panicAddr, deferRetAddr, deferRetBits)
-			mem, ip, fp, sp, safepointCtr = m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr
+			mem, ip, fp, sp = m.tierMem, m.tierIP, m.tierFP, m.tierSP
 			if ctl == coldContinue {
 				continue
 			}
 			if ctl == coldReturn {
 				return cdone, cerr
 			}
-		case HealSentinels, Detach, GetLocalSync, GetLocalLowerUintImm, GetLocalGreaterUintImm, IndexSetBool, Get, Exit, FnewE, JumpSetTrue, JumpSetFalse, DeferPush, GoCall, GoCallImm, MkChan, ChanSend, ChanRecv, ChanClose, SelectExec, Print, Println, Complex, Real, Imag, AddComplex, SubComplex, MulComplex, DivComplex, NegComplex, Min, Max, WrapFunc, MkMethodExpr, Trap, Panic, Recover, MarkNamedRet, BitComp, Clz32, Clz64, Ctz32, Ctz64, Popcnt32, Popcnt64, Rotl32, Rotl64, Rotr32, Rotr64, AbsFloat32, AbsFloat64, SqrtFloat32, SqrtFloat64, CeilFloat32, CeilFloat64, FloorFloat32, FloorFloat64, TruncFloat32, TruncFloat64, NearestFloat32, NearestFloat64, MinFloat32, MinFloat64, MaxFloat32, MaxFloat64, CopysignFloat32, CopysignFloat64, CellGet, AddrCell, CellSet, AddrHeap, HeapPtr, Clear, Cap, PtrNew, SetS, AddStr, AddInt8, AddInt16, AddInt32, AddInt64, AddUint, AddUint8, AddUint16, AddUint32, AddUint64, AddFloat32, SubInt8, SubInt16, SubInt32, SubInt64, SubUint, SubUint8, SubUint16, SubUint32, SubUint64, SubFloat32, MulInt8, MulInt16, MulInt32, MulInt64, MulUint, MulUint8, MulUint16, MulUint32, MulUint64, MulFloat32, DivInt8, DivInt16, DivInt32, DivInt64, DivUint, DivUint8, DivUint16, DivUint32, DivUint64, DivFloat32, RemInt8, RemInt16, RemInt32, RemInt64, RemUint, RemUint8, RemUint16, RemUint32, RemUint64, NegInt8, NegInt16, NegInt32, NegInt64, NegUint, NegUint8, NegUint16, NegUint32, NegUint64, NegFloat32, NegFloat64, GreaterUint, GreaterUint8, GreaterUint16, GreaterUint32, GreaterUint64, LowerUint, LowerUint8, LowerUint16, LowerUint32, LowerUint64, GreaterEqualFloat, LowerEqualFloat, GreaterUintImm, LowerUintImm, DeferRet, PanicUnwind:
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+		case HealSentinels, Detach, GetLocalSync, GetLocalLowerUintImm, GetLocalGreaterUintImm, Get, Exit, FnewE, JumpSetTrue, JumpSetFalse, DeferPush, GoCall, GoCallImm, MkChan, ChanSend, ChanRecv, ChanClose, SelectExec, Print, Println, Complex, Real, Imag, AddComplex, SubComplex, MulComplex, DivComplex, NegComplex, Min, Max, WrapFunc, MkMethodExpr, Trap, Panic, Recover, MarkNamedRet, BitComp, Clz32, Clz64, Ctz32, Ctz64, Popcnt32, Popcnt64, Rotl32, Rotl64, Rotr32, Rotr64, AbsFloat32, AbsFloat64, SqrtFloat32, SqrtFloat64, CeilFloat32, CeilFloat64, FloorFloat32, FloorFloat64, TruncFloat32, TruncFloat64, NearestFloat32, NearestFloat64, MinFloat32, MinFloat64, MaxFloat32, MaxFloat64, CopysignFloat32, CopysignFloat64, CellGet, AddrCell, CellSet, AddrHeap, HeapPtr, Clear, Cap, PtrNew, SetS, AddStr, AddInt8, AddInt16, AddInt32, AddInt64, AddUint, AddUint8, AddUint16, AddUint32, AddUint64, AddFloat32, SubInt8, SubInt16, SubInt32, SubInt64, SubUint, SubUint8, SubUint16, SubUint32, SubUint64, SubFloat32, MulInt8, MulInt16, MulInt32, MulInt64, MulUint, MulUint8, MulUint16, MulUint32, MulUint64, MulFloat32, DivInt8, DivInt16, DivInt32, DivInt64, DivUint, DivUint8, DivUint16, DivUint32, DivUint64, DivFloat32, RemInt8, RemInt16, RemInt32, RemInt64, RemUint, RemUint8, RemUint16, RemUint32, RemUint64, NegInt8, NegInt16, NegInt32, NegInt64, NegUint, NegUint8, NegUint16, NegUint32, NegUint64, NegFloat32, NegFloat64, GreaterUint, GreaterUint8, GreaterUint16, GreaterUint32, GreaterUint64, LowerUint, LowerUint8, LowerUint16, LowerUint32, LowerUint64, GreaterEqualFloat, LowerEqualFloat, GreaterUintImm, LowerUintImm, DeferRet, PanicUnwind:
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			ctl, cdone, cerr := m.runCold(c, traceFlags, panicAddr, deferRetAddr, deferRetBits)
-			mem, ip, fp, sp, safepointCtr = m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr
+			mem, ip, fp, sp = m.tierMem, m.tierIP, m.tierFP, m.tierSP
 			if ctl == coldContinue {
 				continue
 			}

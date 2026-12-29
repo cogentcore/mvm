@@ -34,7 +34,7 @@ const (
 // functions with its case.
 func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 ) (ctl coldCtl, done bool, err error) {
-	mem, ip, fp, sp, safepointCtr := m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr
+	mem, ip, fp, sp := m.tierMem, m.tierIP, m.tierFP, m.tierSP
 	switch c.Op {
 	case Addr:
 		v := mem[sp]
@@ -85,7 +85,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			// *nil: recoverable nil deref, not a raw reflect panic.
 			m.raiseNilDeref()
 			ip = m.stageUnwind(ip, fp, mem)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		v := Value{ref: r}
@@ -103,7 +103,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			// *nil = v: recoverable nil deref, not a raw reflect panic.
 			m.raiseNilDeref()
 			ip = m.stageUnwind(ip, fp, mem)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		if !m.setElem(elem, val) {
@@ -248,7 +248,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			if isNilReceiver(recvRV) {
 				m.raiseNilDeref()
 				ip = m.stageUnwind(ip, fp, mem)
-				m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+				m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 				return coldContinue, false, nil
 			}
 			// defer/go: capture the receiver by value, not its slot.
@@ -301,7 +301,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			if !rv.IsValid() {
 				m.raiseNilDeref()
 				ip = m.stageUnwind(ip, fp, mem)
-				m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+				m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 				return coldContinue, false, nil
 			}
 			if mv, ok := m.bindPromotedNative(rv, m.MethodNames[methodID]); ok {
@@ -373,7 +373,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 		if outcome == outNilRcv {
 			m.raiseNilDeref()
 			ip = m.stageUnwind(ip, fp, mem)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		if outcome == outNative {
@@ -383,7 +383,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			// A method of T called on a nil *T.
 			m.raiseNilDeref()
 			ip = m.stageUnwind(ip, fp, mem)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		codeAddr := int(m.globals[method.Index].num)
@@ -419,7 +419,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			if nilHop {
 				m.raiseNilDeref()
 				ip = m.stageUnwind(ip, fp, mem)
-				m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+				m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 				return coldContinue, false, nil
 			}
 			// A ptr-recv method needs the pointer in the cell: with the bare
@@ -538,7 +538,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 				m.panicVal = Value{ref: reflect.ValueOf(m.posPrefix(c.Pos) + msg)}
 				sp--
 				ip = m.stageUnwind(ip, fp, mem)
-				m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+				m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 				return coldContinue, false, nil
 			}
 			mem[sp] = NewValue(dstTyp.Rtype)
@@ -586,7 +586,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 				m.panicVal = Value{ref: reflect.ValueOf(m.posPrefix(c.Pos) + msg)}
 				sp--
 				ip = m.stageUnwind(ip, fp, mem)
-				m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+				m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 				return coldContinue, false, nil
 			}
 			mem[sp] = NewValue(dstTyp.Rtype)
@@ -657,7 +657,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 		}
 		if !matched {
 			ip += int(c.A)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 
@@ -666,7 +666,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			k, ok := e.nextIndexed()
 			if !ok {
 				ip += int(c.A)
-				m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+				m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 				return coldContinue, false, nil
 			}
 			assignSlotNum(&m.globals[int(c.B)], k)
@@ -678,7 +678,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			}
 		} else {
 			ip += int(c.A)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 
@@ -688,7 +688,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			k, ok := e.nextIndexed()
 			if !ok {
 				ip += int(c.A)
-				m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+				m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 				return coldContinue, false, nil
 			}
 			kAddr, vAddr := int(int16(c.B)), int(int16(c.B>>16))
@@ -708,7 +708,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			}
 		} else {
 			ip += int(c.A)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 
@@ -955,7 +955,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 			// Writing to a nil map is a recoverable runtime panic in Go.
 			m.raiseNilMapAssign()
 			ip = m.stageUnwind(ip, fp, mem)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		mt := mapVal.Type()
@@ -975,7 +975,7 @@ func (m *Machine) runWarm(c *Instruction, _ uint8, _, _ int, _ word,
 		// Per-type Greater.
 
 	}
-	m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+	m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 	return coldNext, false, nil
 }
 

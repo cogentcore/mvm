@@ -15,7 +15,7 @@ import (
 // runs (see runWarm). It shares runLoop's state as runWarm does.
 func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, _ word,
 ) (ctl coldCtl, done bool, err error) {
-	mem, ip, fp, sp, safepointCtr := m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr
+	mem, ip, fp, sp := m.tierMem, m.tierIP, m.tierFP, m.tierSP
 	switch c.Op {
 	case HealSentinels:
 		m.healSentinels()
@@ -58,11 +58,6 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		sp++
 		mem[sp] = boolVal(uint(mem[int(c.A)+fp-1].num) > uint(int(c.B)))
 
-	case IndexSetBool:
-		idx := int(mem[sp].num)
-		reflect.Indirect(mem[sp-1].ref).Index(idx).SetBool(c.A != 0)
-		sp -= 2
-
 	case Get:
 		if int(c.A) == Local {
 			if sp+1 >= len(mem) {
@@ -83,7 +78,7 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		}
 
 	case Exit:
-		m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+		m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 		return coldReturn, true, err
 
 	case FnewE:
@@ -98,7 +93,7 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		if cond {
 			ip += int(c.A)
 			// Note that the stack is not modified if cond is true.
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		sp--
@@ -108,7 +103,7 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		if !cond {
 			ip += int(c.A)
 			// Note that the stack is not modified if cond is false.
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		sp--
@@ -140,7 +135,7 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		m.mem = mem[:sp+1]
 		if m.newGoroutine(fval, args, c.B != 0) {
 			ip = m.stageUnwind(ip, fp, mem)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		mem = m.mem[:cap(m.mem)]
@@ -157,7 +152,7 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		// GoCallImm targets a known VM func: never reflect-spread.
 		if m.newGoroutine(fval, args, false) {
 			ip = m.stageUnwind(ip, fp, mem)
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldContinue, false, nil
 		}
 		mem = m.mem[:cap(m.mem)]
@@ -436,7 +431,7 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 
 	case Trap:
 		ip, fp, sp, mem = m.handleTrap(ip, fp, sp, mem)
-		m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+		m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 		return coldContinue, false, nil
 
 	case Panic:
@@ -444,7 +439,7 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 		m.panicVal = m.effectivePanicVal(mem[sp])
 		sp-- // pop the panic argument
 		ip = m.stageUnwind(ip, fp, mem)
-		m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+		m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 		return coldContinue, false, nil
 
 	case Recover:
@@ -1015,18 +1010,18 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 
 	case DeferRet:
 		mem, sp, ip = m.deferRet(mem, fp, sp)
-		m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+		m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 		return coldContinue, false, nil
 
 	case PanicUnwind:
 		if done, uerr := m.panicUnwind(&mem, &fp, &sp, &ip, panicAddr); done {
-			m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+			m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 			return coldReturn, true, uerr
 		}
-		m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+		m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 		return coldContinue, false, nil
 
 	}
-	m.tierMem, m.tierIP, m.tierFP, m.tierSP, m.tierSafepointCtr = mem, ip, fp, sp, safepointCtr
+	m.tierMem, m.tierIP, m.tierFP, m.tierSP = mem, ip, fp, sp
 	return coldNext, false, nil
 }

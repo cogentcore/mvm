@@ -49,3 +49,60 @@ func TestInterrupt(t *testing.T) {
 		t.Errorf("after an interrupt without code: %v, %v", v, err)
 	}
 }
+
+// TestAttention checks that all kinds of calls and loops work while there is
+// an interrupt for another interpreter, or a safepoint hook, which they check
+// for on a separate path.
+func TestAttention(t *testing.T) {
+	const src = `
+type pt struct{ x, y int }
+func (p pt) sum() int { return p.x + p.y }
+type summer interface{ sum() int }
+func fib(n int) int { if n < 2 { return n }; return fib(n-1) + fib(n-2) }
+func set(p pt) int { p.x = 100; return p.x }
+func locals(n int) (r int) { a, b := n, n*2; defer func() { r += a + b }(); return 1 }
+func add(n int) func(int) int { return func(m int) int { n += m; return n } }
+func run() int {
+	p := pt{1, 2}
+	f := add(10)
+	r := fib(12)
+	for i := 0; i < 10; i++ { r += f(i) + locals(i) }
+	var s summer = p
+	return r + set(p) + p.x + s.sum()
+}
+run()`
+	eval := func() any {
+		t.Helper()
+		v, err := interp.NewInterpreter(golang.GoSpec).Eval("test", src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Interface()
+	}
+	want := eval()
+	if want != 144+265+145+100+1+3 {
+		t.Fatal(want)
+	}
+
+	other := interp.NewInterpreter(golang.GoSpec)
+	other.Interrupt()
+	if got := eval(); got != want {
+		t.Errorf("with an interrupt of another interpreter: got %v, want %v", got, want)
+	}
+	other.ClearInterrupt()
+
+	n := 0
+	vm.SetSafepointHook(func() { n++ })
+	defer vm.SetSafepointHook(nil)
+	i := interp.NewInterpreter(golang.GoSpec)
+	v, err := i.Eval("test", src+"\nfor i := 0; i < 10000; i++ { fib(2) }\nrun()")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.Interface(); got != want {
+		t.Errorf("with a safepoint hook: got %v, want %v", got, want)
+	}
+	if n == 0 {
+		t.Error("the safepoint hook was not called")
+	}
+}

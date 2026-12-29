@@ -557,12 +557,21 @@ var dumpRequested atomic.Bool
 // Machine.Interrupt). The safepoints check it with a single load.
 var attention atomic.Int32
 
+// callAttention is attention for the call opcodes, which also counts the
+// safepoint hook, so that a call checks for all of these with a single load.
+var callAttention atomic.Int32
+
+func addAttention(n int32) {
+	attention.Add(n)
+	callAttention.Add(n)
+}
+
 // RequestStateDump asks the running VM to dump its execution state at the next
 // safepoint. Safe from a signal handler or other goroutine; the dump runs on the
 // VM goroutine. Fires only while some machine is executing interpreted code.
 func RequestStateDump() {
 	if dumpRequested.CompareAndSwap(false, true) {
-		attention.Add(1)
+		addAttention(1)
 	}
 }
 
@@ -577,7 +586,7 @@ var ErrInterrupted = errors.New("interrupted")
 // that blocks is not interrupted until it returns.
 func (m *Machine) Interrupt() {
 	if m.interrupt != nil && m.interrupt.CompareAndSwap(false, true) {
-		attention.Add(1)
+		addAttention(1)
 	}
 }
 
@@ -585,7 +594,7 @@ func (m *Machine) Interrupt() {
 // serviced, as one made when no code was running.
 func (m *Machine) ClearInterrupt() {
 	if m.interrupt != nil && m.interrupt.CompareAndSwap(true, false) {
-		attention.Add(-1)
+		addAttention(-1)
 	}
 }
 
@@ -597,12 +606,75 @@ func (m *Machine) attend(ip, fp int, mem []Value) bool {
 		m.handleDumpReq(ip, fp, mem)
 	}
 	if m.interrupt != nil && m.interrupt.CompareAndSwap(true, false) {
-		attention.Add(-1)
+		addAttention(-1)
 		m.panicking = true
 		m.panicVal = Value{ref: reflect.ValueOf(ErrInterrupted)}
 		return true
 	}
 	return false
+}
+
+// The hot opcodes handle attention with functions that do all of the rest of
+// the opcode, or start it again, instead of going on after a call: joining
+// the fast path again makes the Go compiler reload the state of the loop on the
+// fast path too, which costs much more than the check (7% for a recursive fib).
+
+// jumpAttended is a backward Jump by off when there is attention.
+func (m *Machine) jumpAttended(ip, fp int, mem []Value, off int) int {
+	if m.attend(ip, fp, mem) {
+		return m.stageUnwind(ip, fp, mem)
+	}
+	return ip + off
+}
+
+// callAttended is CallImm and CallImmFast when there is attention. It returns
+// the new state of the loop.
+func (m *Machine) callAttended(c *Instruction, mem []Value, ip, fp, sp int) ([]Value, int, int, int) {
+	ip = m.attendCall(ip, fp, mem)
+	if !m.attended {
+		return mem, ip, fp, sp
+	}
+	m.attended = false
+	nip := int(m.globals[int(c.A)].num)
+	if nip == nilFuncAddr {
+		m.raiseNilDeref()
+		return mem, m.stageUnwind(ip, fp, mem), fp, sp
+	}
+	narg := int(c.B) >> 16
+	nret := int(c.B) & 0xFFFF
+	fpVal := fpWord(fp, false)
+	if m.heap != nil {
+		m.heapFrames = append(m.heapFrames, m.heap)
+		fpVal = fpWord(fp, true)
+		m.heap = nil
+	}
+	if sp+3 >= len(mem) {
+		mem = growStack(mem, sp, 3)
+	}
+	mem[sp+1] = Value{}
+	mem[sp+2] = Value{num: packRetIP(ip+1, nret, narg+3)}
+	mem[sp+3] = Value{num: fpVal}
+	sp += 3
+	fp = sp + 1
+	if c.Op == CallImm && narg > 0 {
+		detachByValueArgs(mem[fp-narg-3 : fp-3])
+	}
+	// The Grow of the callee, if any, runs as the next instruction.
+	return mem, nip, fp, sp
+}
+
+// attendCall services the requests of callAttention at the call at ip: those
+// of attention, and the safepoint hook. It sets attended, for the call to go
+// on, unless the machine is interrupted. It returns the new ip.
+func (m *Machine) attendCall(ip, fp int, mem []Value) int {
+	if attention.Load() != 0 && m.attend(ip, fp, mem) {
+		return m.stageUnwind(ip, fp, mem)
+	}
+	if safepointHook != nil {
+		m.callSafepoint(ip, fp, mem)
+	}
+	m.attended = true
+	return ip
 }
 
 // safepointHook, if non-nil, drains OS interrupts (Ctrl-C) on the call opcodes.
@@ -617,27 +689,35 @@ var safepointHook func()
 const safepointPollMask = 0xFFF
 
 // SetSafepointHook installs the throttled safepoint callback (nil disables it).
-func SetSafepointHook(f func()) { safepointHook = f }
+func SetSafepointHook(f func()) {
+	if had, has := safepointHook != nil, f != nil; had != has {
+		if has {
+			callAttention.Add(1)
+		} else {
+			callAttention.Add(-1)
+		}
+	}
+	safepointHook = f
+}
 
 // callSafepoint, invoked from the call opcodes only when a hook is installed,
-// drains a pending interrupt (throttled by ctr) and services a state-dump
+// drains a pending interrupt (throttled by safepointCtr) and services a state-dump
 // request. Out of line so the call cases stay small and the loop back-edge is
 // untouched.
-func (m *Machine) callSafepoint(ip, fp int, mem []Value, ctr uint) uint {
-	if ctr++; ctr&safepointPollMask == 0 {
+func (m *Machine) callSafepoint(ip, fp int, mem []Value) {
+	if m.safepointCtr++; m.safepointCtr&safepointPollMask == 0 {
 		safepointHook()
 		if dumpRequested.Load() {
 			m.handleDumpReq(ip, fp, mem)
 		}
 	}
-	return ctr
 }
 
 // handleDumpReq services a request; the CAS lets exactly one machine dump. Out of
 // line so the safepoint check stays a cheap load+branch.
 func (m *Machine) handleDumpReq(ip, fp int, mem []Value) {
 	if dumpRequested.CompareAndSwap(true, false) {
-		attention.Add(-1)
+		addAttention(-1)
 		m.dumpState(ip, fp, mem)
 	}
 }

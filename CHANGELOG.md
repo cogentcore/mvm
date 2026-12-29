@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The compatibility matrix is a page in this repository,
   [compat/README.md](compat/README.md), with the results of this fork.
 
+### Changed
+
+- Loops and calls are faster, by 15% for the sieve and 11% for the recursive
+  fib of the benchmarks: the check for an interrupt (Ctrl-C) no longer slows the
+  code around it, setting an element of a `[]bool` is in the main loop of the VM
+  again, and calls have no leftover instruction.
+
 ### Fixed
 
 - The defers of interpreted functions run when `runtime.Goexit` ends a

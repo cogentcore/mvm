@@ -2127,6 +2127,11 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 					if !paramNeedsDetach(typ) {
 						op = vm.CallImmFast
 					}
+					if c.dropNop() {
+						for i := range nret {
+							codeStarts[len(codeStarts)-1-i]--
+						}
+					}
 					c.emit(t, op, s.Index, callNarg<<16|nret)
 				} else {
 					callNret := nret
@@ -4755,6 +4760,38 @@ func (c *Compiler) removeGetGlobal(index int) bool {
 		}
 	}
 	return false
+}
+
+// dropNop deletes the last Nop of the code, as one left by removeGetGlobal, and
+// reports whether it did. The code after it has to be straight-line, with no
+// position in it that a jump, a label or a function refers to.
+func (c *Compiler) dropNop() bool {
+	n := len(c.Code)
+	if c.labelAtPos[n] {
+		return false
+	}
+	for i := n - 1; i >= c.genStart; i-- {
+		op := c.Code[i].Op
+		if op == vm.Nop {
+			c.Code = append(c.Code[:i], c.Code[i+1:]...)
+			return true
+		}
+		if c.labelAtPos[i] || !isStraightLine(op) {
+			return false
+		}
+	}
+	return false
+}
+
+// isStraightLine reports whether op is one of the common opcodes of arguments
+// that have no code position as an operand.
+func isStraightLine(op vm.Op) bool {
+	switch op {
+	case vm.Push, vm.Call, vm.CallImm, vm.CallImmFast, vm.Convert, vm.Deref, vm.Field, vm.IfaceWrap,
+		vm.Index, vm.Len, vm.Equal, vm.Not:
+		return true
+	}
+	return op >= vm.AddStr && op <= vm.GetLocal || op >= vm.GetLocal2 && op <= vm.GetLocalGreaterUintImm
 }
 
 func (c *Compiler) compileBuiltin(
