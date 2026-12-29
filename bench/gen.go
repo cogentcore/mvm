@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"slices"
 	"strings"
 	"time"
 )
@@ -316,20 +317,31 @@ func updateReadme(path string, m matrix) error {
 	if !reReadme.Match(buf) {
 		return errors.New("markers <!-- bench:start --> / <!-- bench:end --> not found in README")
 	}
-	// One line per workload, the fastest runtime first.
-	var lines []string
+	// A table with a row per workload and a column per runtime, mvm first.
+	cols, head := []string{"mvm"}, []string{"mvm"}
 	for _, b := range m.Benchmarks {
-		var parts []string
 		for _, r := range b.Results {
-			parts = append(parts, fmt.Sprintf("%s %.0f ms", r.Runtime, r.MeanMs))
+			if !slices.Contains(cols, r.Runtime) {
+				cols, head = append(cols, r.Runtime), append(head, r.Runtime+" ("+r.Version+")")
+			}
 		}
-		lines = append(lines, "- "+b.Description+": "+strings.Join(parts, ", "))
+	}
+	lines := []string{
+		"| Benchmark | " + strings.Join(head, " | ") + " |",
+		"| --- |" + strings.Repeat(" ---: |", len(cols)),
+	}
+	for _, b := range m.Benchmarks {
+		cells := make([]string, len(cols))
+		for _, r := range b.Results {
+			cells[slices.Index(cols, r.Runtime)] = fmt.Sprintf("%.0f ms", r.MeanMs)
+		}
+		lines = append(lines, "| "+b.Description+" | "+strings.Join(cells, " | ")+" |")
 	}
 	date := m.GeneratedAt
 	if len(date) >= 10 {
 		date = date[:10]
 	}
-	block := fmt.Sprintf("<!-- bench:start -->\n%s\n\nMeasured on %s (%s), %s.\n<!-- bench:end -->",
+	block := fmt.Sprintf("<!-- bench:start -->\n%s\n\nWall time of the whole run, lower is better. Measured on %s (%s), %s.\n<!-- bench:end -->",
 		strings.Join(lines, "\n"), m.CPU, m.Platform, date)
 	out := reReadme.ReplaceAllLiteralString(string(buf), block)
 	return os.WriteFile(path, []byte(out), 0o644) //nolint:gosec

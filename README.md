@@ -83,10 +83,12 @@ Mvm is a bytecode interpreter, not a JIT, but it competes with hand-tuned
 stock interpreters on tight-loop workloads.
 
 <!-- bench:start -->
-- Eratosthenes sieve, N=10_000_000: lua5.5 267 ms, mvm 506 ms, python3 755 ms
-- Recursive fib(35): lua5.5 334 ms, mvm 479 ms, python3 569 ms
+| Benchmark | mvm | lua5.5 (5.5.1) | python3 (3.15.2) |
+| --- | ---: | ---: | ---: |
+| Eratosthenes sieve, N=10_000_000 | 506 ms | 267 ms | 755 ms |
+| Recursive fib(35) | 479 ms | 334 ms | 569 ms |
 
-Measured on Apple M3 Max (darwin/arm64), 2026-12-29.
+Wall time of the whole run, lower is better. Measured on Apple M3 Max (darwin/arm64), 2026-12-29.
 <!-- bench:end -->
 
 The scripts live in [`bench/`](bench/) and the numbers are refreshed on
