@@ -1163,8 +1163,11 @@ func identSig(rt, self reflect.Type, path map[reflect.Type]bool) string {
 	return fmt.Sprintf("%p", rt)
 }
 
-// reachesType reports whether t's structure reaches target (pass a nil path).
-func reachesType(t, target reflect.Type, path map[reflect.Type]bool) bool {
+// reachesType reports whether t's structure reaches target (pass a nil seen).
+// The types in seen are not visited again: they reach target only if the search
+// that is still going on finds it. A graph of types that share many others, as
+// in protobuf, has far too many paths to follow each of them.
+func reachesType(t, target reflect.Type, seen map[reflect.Type]bool) bool {
 	if t == target {
 		return true
 	}
@@ -1174,39 +1177,38 @@ func reachesType(t, target reflect.Type, path map[reflect.Type]bool) bool {
 	default:
 		return false
 	}
-	if path[t] {
+	if seen[t] {
 		return false
 	}
-	if path == nil {
-		path = map[reflect.Type]bool{}
+	if seen == nil {
+		seen = map[reflect.Type]bool{}
 	}
-	path[t] = true
-	defer delete(path, t)
+	seen[t] = true
 	switch t.Kind() {
 	case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Chan:
-		return reachesType(t.Elem(), target, path)
+		return reachesType(t.Elem(), target, seen)
 	case reflect.Map:
-		return reachesType(t.Key(), target, path) || reachesType(t.Elem(), target, path)
+		return reachesType(t.Key(), target, seen) || reachesType(t.Elem(), target, seen)
 	case reflect.Struct:
 		for f := range t.Fields() {
-			if reachesType(f.Type, target, path) {
+			if reachesType(f.Type, target, seen) {
 				return true
 			}
 		}
 	case reflect.Func:
 		for in := range t.Ins() {
-			if reachesType(in, target, path) {
+			if reachesType(in, target, seen) {
 				return true
 			}
 		}
 		for out := range t.Outs() {
-			if reachesType(out, target, path) {
+			if reachesType(out, target, seen) {
 				return true
 			}
 		}
 	case reflect.Interface:
 		for m := range t.Methods() {
-			if reachesType(m.Type, target, path) {
+			if reachesType(m.Type, target, seen) {
 				return true
 			}
 		}

@@ -70,6 +70,7 @@ type Parser struct {
 	instanceDecls  []DeferredDecl            // generic instance bodies tagged with their template's package
 	instArgs       map[string][]*mtype.Type  // generic instance name -> bound type args
 	instOwner      map[string]string         // generic instance name -> owning template (see templateOwner)
+	genericMethods map[string]bool           // names of the methods that have type parameters of their own
 	unitGenerics   map[string]*symbol.Symbol // compiled-unit generic templates whose bare key is a predeclared builtin
 	instantiating  map[string]bool           // generic-type instances whose body is parsing now
 	typeOnly       bool                      // when true, addSymVar is a no-op (Phase 1 signature-only parse)

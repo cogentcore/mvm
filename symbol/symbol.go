@@ -216,7 +216,8 @@ var Ambiguous = &Symbol{Name: "<ambiguous>"}
 // seg is the candidate index; nil falls back to a full scan.
 func (sm SymMap) MethodByName(sym *Symbol, name string, seg SegIndex) (*Symbol, []int) {
 	// Every resolution below returns a concrete method symbol keyed
-	// "<recv>.name" (optionally "*"-prefixed) and of Kind Func. If no such
+	// "<recv>.name" (optionally "*"-prefixed) and of Kind Func, or Generic for a
+	// method with type parameters of its own. If no such
 	// method exists anywhere, no receiver search can find one -- so skip it.
 	// This turns the dominant compile cost on large packages (a whole-table
 	// scan per `x.field` selector whose receiver type is anonymous, ubiquitous
@@ -477,7 +478,7 @@ func (sm SymMap) hasMethodNamed(name string, seg SegIndex) bool {
 		if !strings.HasSuffix(k, suffix) {
 			continue // a bare "name" (top-level decl), not "<recv>.name"
 		}
-		if s := sm[k]; s != nil && s.Kind == Func {
+		if s := sm[k]; s != nil && (s.Kind == Func || s.Kind == Generic) {
 			return true
 		}
 	}

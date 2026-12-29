@@ -1105,7 +1105,7 @@ func (c *Compiler) registerMethods(iface, typ *mtype.Type) {
 		}
 		s := &symbol.Symbol{Kind: symbol.Var, Name: lookupTyp.Name, Type: lookupTyp}
 		m, fieldPath := c.Symbols.MethodByName(s, im.Name, c.Seg)
-		if m == nil || m == symbol.Ambiguous {
+		if m == nil || m == symbol.Ambiguous || m.Kind == symbol.Generic {
 			// MethodByName only finds concrete function symbols; interface methods have none.
 			for _, emb := range lookupTyp.Embedded {
 				embType := emb.Type
@@ -2906,7 +2906,8 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 					funcStartStack = append(funcStartStack, lc)
 					addressedSlots = append(addressedSlots, nil)
 					// Register method in its receiver type's method table, prefer the qualified key.
-					if parts := strings.SplitN(t.Str, ".", 2); len(parts) == 2 {
+					// An instance of a generic method (N#int) is not in the method set.
+					if parts := strings.SplitN(t.Str, ".", 2); len(parts) == 2 && !strings.ContainsRune(parts[1], '#') {
 						typeName := strings.TrimPrefix(parts[0], "*")
 						if ts, ok := c.symAt(typeName); ok && ts.Kind == symbol.Type {
 							id := c.methodID(parts[1])

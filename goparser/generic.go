@@ -61,6 +61,12 @@ type genericTemplate struct {
 	instances  []genericInstance  // monomorphizations, kept so methods attached after instantiation can still be emitted
 	pkgPath    string             // full import path of the package where this template was declared; "" for main/REPL. Used during instantiation to resolve unqualified references in the body against the owning pkg's canonical keys.
 	gen        int                // declaring resolveDecls generation, to separate successive units' same-named templates (see templateOwner)
+
+	// For a generic method: the receiver type as in the key of the method
+	// ("*Rand", "Box#int"), and the type parameters and arguments of the receiver.
+	recv      string
+	recvTypes []typeParam
+	recvArgs  []*mtype.Type
 }
 
 type genericInstance struct {
@@ -100,6 +106,9 @@ func (p *Parser) parseTypeParamList(bt scan.Token, arrayAmbiguous bool) ([]typeP
 	toks, err := p.scanBlock(bt, false)
 	if err != nil {
 		return nil, err
+	}
+	if toks.Index(lang.Comma) >= 0 {
+		arrayAmbiguous = false // an array has a single size, so [P *T,] is a list
 	}
 	type rawPar struct {
 		name  string
@@ -445,6 +454,9 @@ func (p *Parser) bindTypeParamSyms(params []typeParam, mk func(i int, tp typePar
 		p.Seg.Add(key)
 	}
 	for i, tp := range params {
+		if tp.name == "_" {
+			continue
+		}
 		sym := mk(i, tp)
 		if sym == nil {
 			continue
@@ -662,7 +674,7 @@ func (p *Parser) emitInstantiatedMethod(tmpl, methTmpl *genericTemplate, typeArg
 	if err != nil || methToks == nil {
 		return false, err
 	}
-	restore := p.bindTypeParams(tmpl.typeParams, typeArgs)
+	restore := p.bindTypeParams(methTmpl.typeParams, typeArgs)
 	defer restore()
 	// The body's unqualified names belong to the template's package, not the instantiation site's.
 	// importingPkg goes with it, else the site's package stays a fallback and symGet sees both set at once.
@@ -671,6 +683,15 @@ func (p *Parser) emitInstantiatedMethod(tmpl, methTmpl *genericTemplate, typeArg
 	defer func() { p.CompilingPkg, p.importingPkg = savedCompiling, savedImporting }()
 	if _, err := p.registerFunc(methToks); err != nil {
 		return false, err
+	}
+	if isGenericMethodDecl(methToks) {
+		// The method has type parameters of its own, so its calls instantiate it.
+		if s := p.Symbols[methodInstanceKey(mTypeName, methTmpl)]; s != nil {
+			if mt, ok := s.Data.(*genericTemplate); ok {
+				mt.recvTypes, mt.recvArgs = methTmpl.typeParams, typeArgs
+			}
+		}
+		return true, nil
 	}
 	fout, err := p.parseFunc(methToks)
 	if err != nil {
@@ -887,7 +908,7 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 		default:
 			continue
 		}
-		if !hasUnboundTypeParam(pType, tpNames, inferred) {
+		if !p.hasUnboundTypeParam(pType, tpNames, inferred) {
 			continue
 		}
 		if isUntypedConstArg(argExpr) {
@@ -906,7 +927,7 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 			// reports any param that stays unbound.
 			continue
 		}
-		unifyTypeParam(pType, argTyp, tpNames, inferred)
+		p.unifyTypeParam(pType, argTyp, tpNames, inferred)
 	}
 
 	// Second pass: for type parameters that never appear directly as a
@@ -966,11 +987,11 @@ func (p *Parser) inferTypeArgs(tmpl *genericTemplate, genSym *symbol.Symbol, cal
 	// deferred untyped-constant arg's default type (Go's rule when no typed arg
 	// or constraint fixes it, e.g. F(5) -> int).
 	for _, d := range deferred {
-		if !hasUnboundTypeParam(d.pType, tpNames, inferred) {
+		if !p.hasUnboundTypeParam(d.pType, tpNames, inferred) {
 			continue
 		}
 		if argTyp := p.inferExprType(d.expr); argTyp != nil {
-			unifyTypeParam(d.pType, argTyp, tpNames, inferred)
+			p.unifyTypeParam(d.pType, argTyp, tpNames, inferred)
 		}
 	}
 
@@ -1241,6 +1262,9 @@ func (p *Parser) postfixType(in Tokens) (*mtype.Type, int) {
 				}
 				if ps != nil && ps.Kind == symbol.Pkg {
 					totalLen++ // the package ident token
+					if ps.PkgPath == "unsafe" {
+						return p.unsafeResultType(member, firstArgType), totalLen
+					}
 					// Generic members stay unresolved: typing a nested generic
 					// result mis-succeeds inference -> bad codegen / hang.
 					if ft := p.pkgMemberType(ps.PkgPath, member); ft != nil && ft.IsFunc() {
@@ -1370,6 +1394,28 @@ func (p *Parser) postfixType(in Tokens) (*mtype.Type, int) {
 		return nil, 1
 	}
 	return nil, 0
+}
+
+// unsafeResultType returns the type of a call of the function of package unsafe
+// with the given name, whose first argument has the type arg, or nil.
+func (p *Parser) unsafeResultType(name string, arg *mtype.Type) *mtype.Type {
+	switch name {
+	case "Sizeof", "Alignof", "Offsetof":
+		return p.Symbols["uintptr"].Type
+	case "String":
+		return p.Symbols["string"].Type
+	case "StringData":
+		return derive.SymPtr(p.Symbols["uint8"].Type)
+	case "Slice":
+		if arg != nil && arg.Kind() == reflect.Pointer {
+			return derive.SymSlice(arg.Elem())
+		}
+	case "SliceData":
+		if arg != nil && arg.Kind() == reflect.Slice {
+			return derive.SymPtr(arg.Elem())
+		}
+	}
+	return nil
 }
 
 func (p *Parser) pkgMemberType(pkgPath, member string) *mtype.Type {

@@ -302,6 +302,9 @@ func (p *Parser) callFuncType(in Tokens) *mtype.Type {
 				ps = as
 			}
 			if ps != nil && ps.Kind == symbol.Pkg {
+				if ps.PkgPath == "unsafe" {
+					return nil // its bridge has stand-ins for the types that depend on the argument
+				}
 				member := callee.Str[1:] // strip leading "."
 				if pkg := p.Packages[ps.PkgPath]; pkg != nil {
 					if v, ok := pkg.Values[member]; ok {

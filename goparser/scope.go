@@ -54,9 +54,11 @@ func (p *Parser) scopedName(name string) string {
 // REPL path -- pkgKey is a no-op there. Generic instances (mangled names
 // containing '#', e.g. "Seq2#int#E") also stay bare: the mangling already
 // makes them globally unique and they are intentionally deduped cross-pkg
-// (see generic.go's `Symbols.Get(mname, "")` guard).
+// (see generic.go's `Symbols.Get(mname, "")` guard). An instance of a generic
+// method (e.g. "*Rand.N#int") is qualified, as any other method of its receiver.
 func (p *Parser) pkgKey(name string) string {
-	if p.importingPkg != "" && p.scope == "" && !strings.ContainsRune(name, '#') {
+	recv, _, _ := strings.Cut(name, ".")
+	if p.importingPkg != "" && p.scope == "" && !strings.ContainsRune(recv, '#') {
 		return QualifyName(p.importingPkg, name)
 	}
 	return p.scopedName(name)

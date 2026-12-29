@@ -87,7 +87,7 @@ func (p *Parser) registerFunc(toks Tokens) (bool, error) {
 				}
 				tmpl.methods = append(tmpl.methods, &genericTemplate{
 					name:       toks[2].Str,
-					typeParams: tmpl.typeParams,
+					typeParams: p.recvTypeParams(recvr, tmpl.typeParams),
 					rawTokens:  toks,
 					isFunc:     true,
 					ptrRecv:    ptrRecv,
@@ -103,6 +103,9 @@ func (p *Parser) registerFunc(toks Tokens) (bool, error) {
 			return false, nil
 		}
 		fname = typeName + "." + toks[2].Str
+		if isGenericMethodDecl(toks) {
+			return true, p.registerGenericMethod(typeName, toks)
+		}
 		if len(recvr) >= 2 && recvr[0].Tok == lang.Ident {
 			recvVarName = recvr[0].Str
 		}
@@ -225,7 +228,14 @@ func (e ErrRedeclared) ErrPos() int { return e.Pos }
 
 func isMethodDecl(toks Tokens) bool {
 	return len(toks) >= 4 && toks[1].Tok == lang.ParenBlock &&
-		toks[2].Tok == lang.Ident && toks[3].Tok == lang.ParenBlock
+		toks[2].Tok == lang.Ident && toks[3].Tok == lang.ParenBlock || isGenericMethodDecl(toks)
+}
+
+// isGenericMethodDecl reports whether toks declare a method that has type
+// parameters of its own: func (recv) Name[T any](params).
+func isGenericMethodDecl(toks Tokens) bool {
+	return len(toks) >= 5 && toks[1].Tok == lang.ParenBlock && toks[2].Tok == lang.Ident &&
+		toks[3].Tok == lang.BracketBlock && toks[4].Tok == lang.ParenBlock
 }
 
 func recvTypeName(recvr Tokens) string {
@@ -328,6 +338,9 @@ func (p *Parser) parseFunc(in Tokens) (out Tokens, err error) {
 			if !isMethodDecl(in) {
 				fname = p.anonFuncName()
 				break
+			}
+			if isGenericMethodDecl(in) {
+				return nil, nil // Instantiated by its calls, as a generic function.
 			}
 			// Method: derive fname from the receiver type name.
 			recvr, scanErr := p.scanBlock(in[1].Token, false)

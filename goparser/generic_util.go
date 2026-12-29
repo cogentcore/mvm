@@ -166,6 +166,22 @@ func coreTypeArgMatchesSeen(shape, arg *mtype.Type, tpArgs map[string]*mtype.Typ
 		}
 		return coreTypeArgMatchesSeen(shape.KeyType, ak, tpArgs, approx, seen) &&
 			coreTypeArgMatchesSeen(shape.ElemType, ae, tpArgs, approx, seen)
+	case reflect.Func:
+		if len(shape.Params) != arg.NumIn() || len(shape.Returns) != arg.NumOut() || shape.IsVariadic() != arg.IsVariadic() {
+			return false
+		}
+		// The approximation is only of the func type itself.
+		for i, t := range shape.Params {
+			if !coreTypeArgMatchesSeen(t, arg.ParamType(i), tpArgs, false, seen) {
+				return false
+			}
+		}
+		for i, t := range shape.Returns {
+			if !coreTypeArgMatchesSeen(t, arg.ReturnType(i), tpArgs, false, seen) {
+				return false
+			}
+		}
+		return true
 	default:
 		return arg.Identical(shape)
 	}
@@ -297,37 +313,45 @@ func mangledBase(name string) string {
 	return base
 }
 
-func hasUnboundTypeParam(t *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type) bool {
-	return hasUnboundTP(t, tpNames, inferred, nil)
+func (p *Parser) hasUnboundTypeParam(t *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type) bool {
+	return p.hasUnboundTP(t, tpNames, inferred, nil)
 }
 
-func hasUnboundTP(t *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type, seen map[*mtype.Type]bool) bool {
+func (p *Parser) hasUnboundTP(t *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type, seen map[*mtype.Type]bool) bool {
 	if t == nil {
 		return false
 	}
 	switch t.Kind() {
 	case reflect.Pointer, reflect.Slice, reflect.Array, reflect.Chan:
-		return hasUnboundTP(t.ElemType, tpNames, inferred, seen)
+		return p.hasUnboundTP(t.ElemType, tpNames, inferred, seen)
 	case reflect.Map:
-		return hasUnboundTP(t.KeyType, tpNames, inferred, seen) || hasUnboundTP(t.ElemType, tpNames, inferred, seen)
+		return p.hasUnboundTP(t.KeyType, tpNames, inferred, seen) || p.hasUnboundTP(t.ElemType, tpNames, inferred, seen)
 	case reflect.Func:
 		// Type params can be nested in a func-typed parameter.
 		for _, pt := range t.Params {
-			if hasUnboundTP(pt, tpNames, inferred, seen) {
+			if p.hasUnboundTP(pt, tpNames, inferred, seen) {
 				return true
 			}
 		}
 		for _, rt := range t.Returns {
-			if hasUnboundTP(rt, tpNames, inferred, seen) {
+			if p.hasUnboundTP(rt, tpNames, inferred, seen) {
 				return true
 			}
 		}
 		return false
 	case reflect.Struct:
-		// Walk struct fields to surface any unbound param. seen guards self-referential shapes.
 		if !isGenericInstance(t) {
 			break
 		}
+		if args := p.instArgs[t.Name]; args != nil {
+			for _, a := range args {
+				if a != t && p.hasUnboundTP(a, tpNames, inferred, seen) {
+					return true
+				}
+			}
+			return false
+		}
+		// Walk struct fields to surface any unbound param. seen guards self-referential shapes.
 		if seen[t] {
 			return false
 		}
@@ -336,7 +360,7 @@ func hasUnboundTP(t *mtype.Type, tpNames map[string]bool, inferred map[string]*m
 		}
 		seen[t] = true
 		for _, f := range t.Fields {
-			if hasUnboundTP(f, tpNames, inferred, seen) {
+			if p.hasUnboundTP(f, tpNames, inferred, seen) {
 				return true
 			}
 		}
@@ -349,8 +373,8 @@ func hasUnboundTP(t *mtype.Type, tpNames map[string]bool, inferred map[string]*m
 	return !ok
 }
 
-func unifyTypeParam(pType, argType *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type) bool {
-	return unifyTP(pType, argType, tpNames, inferred, nil)
+func (p *Parser) unifyTypeParam(pType, argType *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type) bool {
+	return p.unifyTP(pType, argType, tpNames, inferred, nil)
 }
 
 // elemOf and keyOf return the element/key type, deriving it from Rtype when the
@@ -387,7 +411,7 @@ func isUntypedConstArg(argExpr Tokens) bool {
 	return false
 }
 
-func unifyTP(pType, argType *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type, seen map[*mtype.Type]bool) bool {
+func (p *Parser) unifyTP(pType, argType *mtype.Type, tpNames map[string]bool, inferred map[string]*mtype.Type, seen map[*mtype.Type]bool) bool {
 	if pType == nil || argType == nil {
 		return false
 	}
@@ -399,15 +423,15 @@ func unifyTP(pType, argType *mtype.Type, tpNames map[string]bool, inferred map[s
 		if argType.Kind() != pType.Kind() {
 			return false
 		}
-		return unifyTP(pType.ElemType, elemOf(argType), tpNames, inferred, seen)
+		return p.unifyTP(pType.ElemType, elemOf(argType), tpNames, inferred, seen)
 	case reflect.Map:
 		if argType.Kind() != reflect.Map {
 			return false
 		}
-		if !unifyTP(pType.KeyType, keyOf(argType), tpNames, inferred, seen) {
+		if !p.unifyTP(pType.KeyType, keyOf(argType), tpNames, inferred, seen) {
 			return false
 		}
-		return unifyTP(pType.ElemType, elemOf(argType), tpNames, inferred, seen)
+		return p.unifyTP(pType.ElemType, elemOf(argType), tpNames, inferred, seen)
 	case reflect.Func:
 		if argType.Kind() != reflect.Func {
 			return false
@@ -420,24 +444,35 @@ func unifyTP(pType, argType *mtype.Type, tpNames map[string]bool, inferred map[s
 			if at == nil {
 				break
 			}
-			unifyTP(pType.Params[i], at, tpNames, inferred, seen)
+			p.unifyTP(pType.Params[i], at, tpNames, inferred, seen)
 		}
 		for i := range pType.Returns {
 			at := argType.ReturnType(i)
 			if at == nil {
 				break
 			}
-			unifyTP(pType.Returns[i], at, tpNames, inferred, seen)
+			p.unifyTP(pType.Returns[i], at, tpNames, inferred, seen)
 		}
 		return true
 	case reflect.Struct:
-		// A named generic struct instantiation (e.g. node[T]) keeps its type args
-		// in its fields, so unify field-by-field against the same-shaped argument
+		// Without the arguments of a named generic struct instantiation (e.g.
+		// node[T]), they are in its fields, so unify field-by-field against the same-shaped argument
 		// struct. Both sides come from one template, so fields are parallel; the
 		// base-name check rejects an unrelated struct of equal arity, and seen
 		// breaks self-referential shapes (node has children []*node[T]).
 		if !isGenericInstance(pType) {
 			break
+		}
+		// The type arguments themselves also have those that no field has.
+		pArgs, aArgs := p.instArgs[pType.Name], p.instArgs[argType.Name]
+		if pArgs != nil && len(pArgs) == len(aArgs) && p.instOwner[pType.Name] == p.instOwner[argType.Name] {
+			ok := true
+			for i := range pArgs {
+				if !p.unifyTP(pArgs[i], aArgs[i], tpNames, inferred, seen) {
+					ok = false
+				}
+			}
+			return ok
 		}
 		if argType.Kind() != reflect.Struct || len(pType.Fields) != len(argType.Fields) ||
 			mangledBase(pType.Name) != mangledBase(argType.Name) {
@@ -452,7 +487,7 @@ func unifyTP(pType, argType *mtype.Type, tpNames map[string]bool, inferred map[s
 		seen[pType] = true
 		ok := true
 		for i := range pType.Fields {
-			if !unifyTP(pType.Fields[i], argType.Fields[i], tpNames, inferred, seen) {
+			if !p.unifyTP(pType.Fields[i], argType.Fields[i], tpNames, inferred, seen) {
 				ok = false
 			}
 		}
@@ -497,18 +532,20 @@ func extractFromShape(shape, concrete *mtype.Type, paramName string) *mtype.Type
 			}
 		case reflect.Func:
 			for i, p := range shape.Params {
-				if i >= len(concrete.Params) {
+				ct := concrete.ParamType(i)
+				if ct == nil {
 					break
 				}
-				if t := extractFromShape(p, concrete.Params[i], paramName); t != nil {
+				if t := extractFromShape(p, ct, paramName); t != nil {
 					return t
 				}
 			}
 			for i, r := range shape.Returns {
-				if i >= len(concrete.Returns) {
+				ct := concrete.ReturnType(i)
+				if ct == nil {
 					break
 				}
-				if t := extractFromShape(r, concrete.Returns[i], paramName); t != nil {
+				if t := extractFromShape(r, ct, paramName); t != nil {
 					return t
 				}
 			}

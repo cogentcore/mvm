@@ -328,6 +328,18 @@ func (p *Parser) evalConstExpr(in Tokens) (cval constant.Value, ctyp *mtype.Type
 			}
 		}
 
+		// The same for the forms that unsafeSizeArg leaves: an element (x[0]),
+		// and a field or a dereference of anything but a name (x.y.f, *x.p).
+		if narg == 1 {
+			if at, op, consumed := p.unsafeSizeOperand(in, l); at != nil {
+				val := at.Size()
+				if op == "Alignof" {
+					val = uintptr(at.Align())
+				}
+				return constant.MakeUint64(uint64(val)), p.Symbols["uintptr"].Type, consumed, nil
+			}
+		}
+
 		// len/cap of an array or *array variable (bare or field access) is constant per Go spec.
 		if narg == 1 {
 			var fname string
@@ -660,6 +672,34 @@ func (p *Parser) unsafeSizeArg(in Tokens, l int) (*mtype.Type, string, int, erro
 		return nil, op, 0, err
 	}
 	return t, op, 4, nil
+}
+
+// unsafeSizeOperand returns the type of the argument of a call of unsafe.Sizeof
+// or unsafe.Alignof that ends in an index, a selector or a dereference, which
+// is not evaluated, so that the call is constant even if the argument is a
+// variable. It also returns the name of the function and the number of tokens,
+// including the call. The type is nil for any other call.
+func (p *Parser) unsafeSizeOperand(in Tokens, l int) (*mtype.Type, string, int) {
+	if l < 4 {
+		return nil, "", 0
+	}
+	switch in[l-1].Tok {
+	case lang.Index, lang.Period, lang.Deref:
+	default:
+		return nil, "", 0
+	}
+
+	// The argument is preceded by the function.
+	at, n := p.postfixType(in[:l])
+	oi := l - n - 1
+	if at == nil || at.Kind() == reflect.Invalid || oi < 1 || in[oi].Tok != lang.Period || !p.isUnsafePkgIdent(in[oi-1]) {
+		return nil, "", 0
+	}
+	op := in[oi].Str[1:]
+	if op != "Sizeof" && op != "Alignof" {
+		return nil, "", 0
+	}
+	return at, op, n + 3
 }
 
 func constValue(c constant.Value) any {

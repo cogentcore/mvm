@@ -136,6 +136,10 @@ func (p *Parser) resolvePkgType(s *symbol.Symbol, name string, tok Token) (*mtyp
 		return nil, p.undef(s.Name+"."+name, tok)
 	}
 	rt := v.Type()
+	if rt.Kind() == reflect.Func {
+		// A bridged func, and not a func type, which is a nil pointer to it.
+		return nil, p.undef(s.Name+"."+name, tok)
+	}
 	if rt.Kind() == reflect.Pointer {
 		rt = rt.Elem()
 	}
@@ -193,6 +197,9 @@ func (p *Parser) parseTypeExpr(in Tokens) (typ *mtype.Type, n int, err error) {
 		case isMethodDecl(in):
 			recvr = in1.Block()
 			indexArgs, out = 3, in[4:]
+			if isGenericMethodDecl(in) {
+				indexArgs, out = 4, in[5:]
+			}
 		case l >= 3 && in1.Tok == lang.Ident:
 			indexArgs, out = 2, in[3:]
 		case l >= 2 && in1.Tok == lang.ParenBlock:

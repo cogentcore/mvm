@@ -124,7 +124,8 @@ func (p *Parser) parseExpr(in Tokens, typeStr string) (out Tokens, err error) {
 						break
 					}
 				}
-				if typ, n, err2 := p.parseTypeExpr(in[i:]); err2 == nil {
+				// In *T{...}.f, the operator applies to the operand, and not to T.
+				if typ, n, err2 := p.parseTypeExpr(in[i:]); err2 == nil && (i+n >= lin || in[i+n].Tok != lang.BraceBlock) {
 					ctype = typ.String()
 					if typ.Kind() == reflect.Pointer && typ.ElemType != nil && typ.ElemType.Name != "" {
 						// Key as "*T": methods register under the receiver's bare name.
@@ -265,6 +266,21 @@ func (p *Parser) parseExpr(in Tokens, typeStr string) (out Tokens, err error) {
 							}
 						}
 					}
+				}
+			}
+
+			// Implicit instantiation of a generic method: x.Generic(args).
+			if len(ops) > 0 && ops[len(ops)-1].Tok == lang.Period && !isUnaryCtx(i) {
+				if gs, tmpl := p.genericMethod(out, ops[len(ops)-1].Str[1:]); tmpl != nil {
+					typeArgs, err := p.inferTypeArgs(tmpl, gs, t.Token, nil)
+					if err != nil {
+						return out, err
+					}
+					mname, err := p.instantiateGenericMethod(tmpl, typeArgs, t)
+					if err != nil {
+						return out, err
+					}
+					ops[len(ops)-1].Str = "." + mname
 				}
 			}
 
@@ -439,6 +455,26 @@ func (p *Parser) parseExpr(in Tokens, typeStr string) (out Tokens, err error) {
 							break
 						}
 					}
+				}
+			}
+			// Explicit instantiation of a generic method: x.Generic[TypeArgs].
+			if len(ops) > 0 && ops[len(ops)-1].Tok == lang.Period {
+				if gs, tmpl := p.genericMethod(out, ops[len(ops)-1].Str[1:]); tmpl != nil {
+					typeArgs, err := p.resolveTypeArgs(t.Token)
+					if err != nil {
+						return out, err
+					}
+					if len(typeArgs) < len(tmpl.typeParams) && i+1 < lin && in[i+1].Tok == lang.ParenBlock {
+						if typeArgs, err = p.inferTypeArgs(tmpl, gs, in[i+1].Token, typeArgs); err != nil {
+							return out, err
+						}
+					}
+					mname, err := p.instantiateGenericMethod(tmpl, typeArgs, t)
+					if err != nil {
+						return out, err
+					}
+					ops[len(ops)-1].Str = "." + mname
+					break
 				}
 			}
 			toks, isSlice, err := p.parseBlock(t, typeStr)
