@@ -512,6 +512,19 @@ func TestChild(t *testing.T) {
 	os.Exit(23)
 }
 
+func TestCrash(t *testing.T) {
+	if os.Getenv("X_CRASH") != "" {
+		go panic("crash")
+		select {}
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCrash$")
+	cmd.Env = append(os.Environ(), "X_CRASH=1")
+	out, err := cmd.CombinedOutput()
+	if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 2 {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
 func TestExec(t *testing.T) {
 	names := []string{"same"}
 	if runtime.GOOS == "darwin" { // others resolve the link

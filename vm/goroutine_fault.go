@@ -24,6 +24,7 @@ type goroutineFault struct {
 	spawned atomic.Bool   // a goroutine has been started (arms channel-wait aborts)
 	idle    atomic.Bool   // no Eval is running that a fault would be an error of
 	out     io.Writer     // where record surfaces the panic
+	exit    func()        // if set, called after the panic is surfaced
 }
 
 func newGoroutineFault(out io.Writer, cont bool) *goroutineFault {
@@ -81,6 +82,9 @@ func (g *goroutineFault) record(err error) {
 	g.err = err
 	_, _ = fmt.Fprintf(g.out, "\n-- panic in goroutine --\n%v\n", err)
 	close(g.abort)
+	if g.exit != nil {
+		g.exit()
+	}
 }
 
 func (g *goroutineFault) pending() error {
@@ -97,6 +101,14 @@ func (m *Machine) SetGoroutineFaultContinue(v bool) {
 	if m.fault != nil {
 		m.fault.cont = v
 	}
+}
+
+// SetGoroutineFaultExit sets a function that is called after an unrecovered
+// panic of a goroutine was logged, which can exit from the process as Go does,
+// whatever the other goroutines wait for. Call before the run.
+func (m *Machine) SetGoroutineFaultExit(f func()) {
+	m.EnableGoroutineFaults()
+	m.fault.exit = f
 }
 
 // PendingGoroutineFault reports a recorded goroutine panic that should propagate

@@ -27,6 +27,9 @@ var (
 	// testExec is the path of the link of the running test, or empty.
 	testExec string
 
+	// testExecChild is whether a test has started this process with that link.
+	testExecChild bool
+
 	// removeTestExec removes the link, if this process has made it.
 	removeTestExec = func() {}
 
@@ -78,7 +81,7 @@ func testExecTarget(arg0 string) string {
 	if err != nil {
 		return ""
 	}
-	testExec = arg0
+	testExec, testExecChild = arg0, true
 	target, env, _ := strings.Cut(string(b), "\n")
 	saved := map[string]*string{}
 	for kv := range strings.SplitSeq(env, "\n") {

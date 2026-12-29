@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   right value as a `float32` or `float64`.
 - Package variables are initialized in the right order when they depend on
   methods, or are set by a comma-ok assignment.
+- A builtin function can be started with `go`, as in `go panic(err)`.
 - A parameter can have the name of a generic function.
 - More type inference, for interfaces and functions with type parameters.
 - Conversions between strings and slices of named byte and rune types.

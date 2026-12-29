@@ -305,3 +305,32 @@ ch := make(chan int)
 		t.Fatalf("missing source location of the panic:\n%s", got)
 	}
 }
+
+// TestGoBuiltinPanic checks that a panic of a builtin function that is started
+// with a go statement is that of the goroutine, and not of the function that
+// has the statement, which cannot recover from it.
+func TestGoBuiltinPanic(t *testing.T) {
+	for _, tc := range []struct{ stmt, want string }{
+		{`go panic("boom")`, "panic: boom"},
+		{`go close(c)`, "close of nil channel"},
+	} {
+		var stderr bytes.Buffer
+		i := interp.NewInterpreter(golang.GoSpec)
+		i.ImportPackageValues(stdlib.Values)
+		i.SetIO(nil, &bytes.Buffer{}, &stderr)
+		_, err := i.Eval("test", `package main
+func main() {
+	defer func() { recover() }()
+	var c chan int
+	_ = c
+	`+tc.stmt+`
+	<-make(chan int)
+}`)
+		if err == nil {
+			t.Errorf("%s: no error", tc.stmt)
+		}
+		if got := stderr.String(); !strings.Contains(got, "panic in goroutine") || !strings.Contains(got, tc.want) {
+			t.Errorf("%s: stderr is %q", tc.stmt, got)
+		}
+	}
+}

@@ -135,7 +135,7 @@ const (
 	MkMethodExpr            // -- f ; push func value for interpreted method expression T.M
 
 	// Goroutine and channel opcodes.
-	GoCall     // f [a1..ai] -- ; spawn goroutine; $0=narg
+	GoCall     // f [a1..ai] -- ; spawn goroutine; $0=narg, $1=1: spread, GoBuiltin: [a1..ai] op --
 	GoCallImm  // [a1..ai] -- ; spawn goroutine to known func; $0=dataIdx, $1=narg
 	MkChan     // -- ch ; create channel; $0=elemTypeIdx, $1=bufsize (-1=from stack)
 	ChanSend   // ch v -- ; send to channel
@@ -1065,6 +1065,10 @@ const nilFuncAddr = 0
 // native defers use reflect.CallSlice. Set in the DeferPush B operand alongside
 // isX. Defer header layout: isX bits 0-1, spread bit 2, narg bits 3-62, started 63.
 const DeferSpreadFlag = 4
+
+// GoBuiltin is the B operand of a GoCall of a builtin function, whose opcode is
+// on top of its arguments.
+const GoBuiltin = 2
 
 // DeferSlackShift is the position in the DeferPush B operand, above the flags, of
 // the expression slack of the function (as in Grow), which has to be left on the
@@ -3740,11 +3744,19 @@ func (m *Machine) newGoroutine(fval Value, args []Value, spread bool) (panicked 
 	mem[narg+2] = Value{num: packRetIP(exitAddr, 0, frameBase)}
 	mem[narg+3] = Value{num: 0} // prevFP = 0
 
+	child := m.goroutineMachine(nip, frameBase, mem, heap)
+	go child.runGoroutine()
+	return false
+}
+
+// goroutineMachine returns the machine of a new goroutine, that starts at ip
+// with the frame at fp of mem.
+func (m *Machine) goroutineMachine(ip, fp int, mem []Value, heap []*Value) *Machine {
 	if m.fault == nil {
 		m.fault = newGoroutineFault(m.err, m.faultContinue)
 	}
 	m.fault.spawned.Store(true)
-	child := &Machine{
+	return &Machine{
 		globals:         m.globals,
 		code:            m.pooledCode,
 		baseCodeLen:     m.pooledCodeBase,
@@ -3752,8 +3764,8 @@ func (m *Machine) newGoroutine(fval Value, args []Value, spread bool) (panicked 
 		pooledCode:      m.pooledCode,
 		pooledCodeBase:  m.pooledCodeBase,
 		heap:            heap,
-		ip:              nip,
-		fp:              frameBase,
+		ip:              ip,
+		fp:              fp,
 		mem:             mem,
 		in:              m.in,
 		out:             m.out,
@@ -3774,14 +3786,49 @@ func (m *Machine) newGoroutine(fval Value, args []Value, spread bool) (panicked 
 		PanicNilCompat:  m.PanicNilCompat,
 		sentinels:       m.sentinels,
 	}
+}
+
+// runGoroutine runs the machine of a goroutine.
+func (m *Machine) runGoroutine() {
+	// An unrecovered panic in an interpreted goroutine returns from Run as an error.
+	// Go would crash the process; record it so main surfaces it.
+	if err := m.Run(); err != nil {
+		m.fault.goroutineError(err, m.panicFunc)
+	}
+}
+
+// goBuiltin runs the builtin function of op in a new goroutine, for the go
+// statement at ip. A panic is that of the goroutine: it starts unwinding a
+// frame that has nothing else in it.
+func (m *Machine) goBuiltin(op Op, args []Value, ip int) {
+	m.ensureSharedTables()
+	m.ensurePooledCode()
+	const frameBase = 4 // [fval, deferHead, retIP+info, prevFP]
+	mem := make([]Value, frameBase, frameBase+16)
+	mem[2] = Value{num: packRetIP(m.pooledCodeBase+2, 0, frameBase)}
+	child := m.goroutineMachine(ip, frameBase, mem, nil)
 	go func() {
-		// An unrecovered panic in an interpreted goroutine returns from Run as an error.
-		// Go would crash the process; record it so main surfaces it.
-		if err := child.Run(); err != nil {
-			child.fault.goroutineError(err, child.panicFunc)
+		if v, panicked := child.runBuiltin(op, args); panicked {
+			child.panicVal, child.panicking = v, true
+			child.ip = child.stageUnwind(ip, frameBase, mem)
+			child.runGoroutine()
 		}
 	}()
-	return false
+}
+
+// runBuiltin runs the builtin function of op, and returns the value that it
+// panics with, if it does.
+func (m *Machine) runBuiltin(op Op, args []Value) (v Value, panicked bool) {
+	if op == Panic {
+		return m.effectivePanicVal(args[0]), true
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			v, panicked = FromReflect(reflect.ValueOf(normalizeOpPanic(r))), true
+		}
+	}()
+	m.execBuiltinDeferred(op, 0, len(args), args)
+	return Value{}, false
 }
 
 func clearValue(rv reflect.Value) {

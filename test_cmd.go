@@ -892,7 +892,11 @@ func runTestDriver(i *interp.Interp, pkgPath string, flushStats func()) error {
 	driver.WriteString("})")
 	// Continue the suite on an unrecovered goroutine panic (log it, keep running
 	// the other tests) instead of aborting the whole run; fail the run afterward.
+	// The test that has started this process expects it to crash as in Go.
 	i.SetGoroutineFaultContinue(true)
+	if testExecChild {
+		i.SetGoroutineFaultExit(func() { os.Exit(2) })
+	}
 	_, err := i.Eval("_testmain", driver.String())
 	flushStats()
 	// TestMain conventionally ends in os.Exit(m.Run()); the virtualized

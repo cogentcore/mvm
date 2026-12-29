@@ -3664,6 +3664,19 @@ func (c *Compiler) generate(tokens goparser.Tokens) (err error) {
 				return c.errAt(t, "cannot use a type conversion as a goroutine")
 			}
 			markEscapingMethodDetach(narg)
+			if s.Kind == symbol.Builtin {
+				// As for defer, the opcode is pushed in place of a function.
+				op, ok := builtinDeferOp[s.Name]
+				if !ok {
+					return c.errAt(t, "cannot use builtin %s as a goroutine", s.Name)
+				}
+				c.emit(t, vm.Push, int(op))
+				for range narg + 1 {
+					pop()
+				}
+				c.emit(t, vm.GoCall, narg, vm.GoBuiltin)
+				break
+			}
 			callNarg, packed := c.emitVariadicPack(t, s, narg, spread, stack)
 			pop() // function
 			for range narg {

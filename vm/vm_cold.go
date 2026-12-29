@@ -118,6 +118,19 @@ func (m *Machine) runCold(c *Instruction, _ uint8, panicAddr, deferRetAddr int, 
 
 	case GoCall:
 		narg := int(c.A)
+		if c.B == GoBuiltin {
+			// The opcode of the builtin is above its arguments.
+			args := make([]Value, narg)
+			for i := range args {
+				args[i] = snapshotArg(mem[sp-narg+i])
+			}
+			op := Op(mem[sp].num)
+			sp -= narg + 1
+			m.mem = mem[:sp+1]
+			m.goBuiltin(op, args, ip)
+			mem = m.mem[:cap(m.mem)]
+			break
+		}
 		fval := mem[sp-narg]
 		args := make([]Value, narg)
 		for i := range args {
