@@ -2,46 +2,54 @@
 
 ## Branches of this fork
 
-This repository, github.com/cogentcore/mvm, is a fork of
-[mvm-sh/mvm](https://github.com/mvm-sh/mvm). Its branches:
+This repository, github.com/cogentcore/mvm, is a separate, long-term fork
+of [mvm-sh/mvm](https://github.com/mvm-sh/mvm). Its branches:
 
-- `main` mirrors upstream mvm-sh/mvm and carries no fork changes. Update
-  it only by fast-forwarding to `upstream/main`.
-- Feature and fix branches (for example `goscript`) start from `main` and
-  keep the upstream module path, `github.com/mvm-sh/mvm`. That way any of
-  them can be offered upstream as a pull request, and they merge cleanly
-  with upstream changes.
+- `main` is the fork itself, with the module and every import named
+  `github.com/cogentcore/mvm`. It is the default branch, the one that
+  Cogent Core projects (core, lab, ...) depend on, and where development
+  happens. It was called `cogentcore` until 2026-12-29.
+- `upstream` mirrors the `main` branch of mvm-sh/mvm and carries no fork
+  changes. Update it only by fast-forwarding. It was called `main` until
+  2026-12-29.
 - `christmas-island` holds what we take from the
   [christmas-island/mvm](https://github.com/christmas-island/mvm) fork,
-  another downstream fork of mvm-sh/mvm. Like a feature branch it starts
-  from `main` and keeps the upstream module path. It is persistent: every
-  later sync from that fork lands here too, as commits cherry-picked with
-  `git cherry-pick -x` (so each records the original commit), and the
-  branch is merged into `cogentcore` after each sync. Fork-specific fixes
-  needed to make their commits work with ours (the goscript backend, for
-  example) go in that merge or in a follow-up commit on `cogentcore`, not
-  on `christmas-island`.
-- `cogentcore` is the branch that Cogent Core projects (core, lab, ...)
-  depend on. It renames the module and every import to
-  `github.com/cogentcore/mvm`, and it is built only by merging the feature
-  branches in. Do not develop features or fixes here: its own commits are
-  only renames and the fixups that make merged branches work together
-  (and fork-only docs like this one). When a merge brings in code with
-  the old import path, fix it in a separate
-  `rename: github.com/cogentcore/mvm` commit.
+  another major fork of mvm-sh/mvm. It starts from `upstream` and keeps the
+  upstream module path, so that commits apply cleanly. It is persistent:
+  every later sync from that fork lands here too, as commits cherry-picked
+  with `git cherry-pick -x` (so each records the original commit), and the
+  branch is merged into `main` after each sync. Fixes needed to make their
+  commits work with ours (the goscript backend, for example) go on `main`.
+- `goscript` and `go127` are older feature branches with the upstream
+  module path, which are fully merged into `main`.
 
-To work on a fix: branch from `main` (or add to an existing feature
-branch), commit and test there, then merge that branch into `cogentcore`
-and apply the rename to any new imports. Upstream changes come in by
-fast-forwarding `main` and merging it into the feature branches. Changes
-from another fork go onto a feature branch of their own (`christmas-island`
-for that fork). Neither goes straight onto `cogentcore`.
+To work on a feature or a fix, branch from `main` and open a pull request
+to it. For a change to offer upstream, branch from `upstream` instead, so
+that it has the upstream module path, and merge that branch into `main`
+too.
+
+To take in upstream changes (remote `upstream`, which has the same name as
+the branch, so the full names are used here):
+
+```
+git remote add upstream https://github.com/mvm-sh/mvm.git  # once
+git fetch upstream
+git switch upstream
+git merge --ff-only refs/remotes/upstream/main
+git switch main
+git merge refs/heads/upstream
+./rename.sh   # the new code has the old module path
+```
+
+Commit what `rename.sh` changes separately, as
+`rename: github.com/cogentcore/mvm`. The same goes for merging any other
+branch that has the upstream module path.
 
 To sync from christmas-island/mvm (remote `christmas`):
 
 ```
 git remote add christmas https://github.com/christmas-island/mvm.git  # once
-git fetch christmas upstream
+git fetch christmas
 git switch christmas-island
 git cherry -v christmas-island christmas/main   # "+" = not taken yet
 git cherry-pick -x <commit>...                  # the ones we want
@@ -56,25 +64,20 @@ series (late 2026-11) conflicts with the goscript runLoop tiers and is
 left out for now.
 
 A go.work that lists a local mvm checkout replaces
-`github.com/cogentcore/mvm` only while that checkout is on `cogentcore`.
-A feature branch declares the module `github.com/mvm-sh/mvm`, so with one
-checked out, projects that require `github.com/cogentcore/mvm` silently
-build against the version in their go.mod instead.
+`github.com/cogentcore/mvm` only while that checkout is on `main` or a
+branch of it. A branch with the upstream module path declares the module
+`github.com/mvm-sh/mvm`, so with one checked out, projects that require
+`github.com/cogentcore/mvm` silently build against the version in their
+go.mod instead.
 
 ## Getting involved
 
 Mvm is a free and open-source project, and your feedback and
 contributions are needed and always welcome.
 
-[Issues](https://github.com/cogentcore/mvm/issues) and
-[pull requests](https://github.com/cogentcore/mvm/pulls) are opened at
-<https://github.com/cogentcore/mvm>.
-
-If you are not sure something is a bug, or want to discuss a possible
-new feature before filing an issue, start a thread in
-[GitHub Discussions](https://github.com/cogentcore/mvm/discussions).
-That is the preferred venue for mvm-related questions and for shaping a
-change before any code is written.
+[Pull requests](https://github.com/cogentcore/mvm/pulls) are welcome here.
+To report a bug or discuss a possible change first, start a thread in the
+[Cogent Core discussions](https://github.com/cogentcore/core/discussions).
 
 To try the interpreter without a local checkout, the
 [mvm playground](https://mvm.sh/playground) runs it in the browser.

@@ -6,6 +6,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+The first release of the Cogent Core fork, `github.com/cogentcore/mvm`. It
+has all of upstream mvm-sh/mvm up to 2026-08-07, 86 commits after its
+0.5.0. The rest of this section lists what the fork adds to that. Earlier
+sections describe upstream releases, which have the upstream module path.
+
+### Added
+
+- GoScript support: mvm can be compiled to TypeScript with
+  [goscript](https://github.com/s4wave/goscript), with overrides in
+  `gsoverride/`, and run Go code in a web page without wasm.
+- The `mvmnosrc` build tag leaves out the bundled standard library sources
+  and the network imports, for a much smaller program.
+- Go 1.27 support.
+- `vm.Machine.Interrupt` stops running code, at loops and calls.
+- `Interp.Diagnose` gives the source position and message of an `Eval`
+  error, and `vm.Machine.SetPanicFunc` handles the panics of interpreted functions
+  that native code calls after `Eval` returns.
+- `extract -register` generates lazily loaded bindings for any package,
+  with shims for its generic functions (package `genshim`).
+- From the [christmas-island/mvm](https://github.com/christmas-island/mvm)
+  fork: a closed interpreter gives back its method stubs and type cache
+  entries, `CloseAndRelease` lets any code reuse them, and interpreters
+  share the types of named interfaces.
+
+### Changed
+
+- The module is `github.com/cogentcore/mvm`.
+- An `Eval` that ends with a statement that has no value, such as a loop,
+  an `if` or a `return`, returns no value.
+- Calls with the wrong number of arguments, and arithmetic on operands that
+  are not numeric, are compile errors.
+
+### Fixed
+
+- `Eval` in steps, as in a REPL: variables declared again with another
+  type, loop labels and names in blocks that are used again, and an `Eval`
+  that adds data but no code.
+- Interface values stored in Go memory or passed to native calls are always
+  unboxed, and large arguments are not walked repeatedly.
+- Composite literals of a type parameter that is a map or slice type.
+- Untyped constants, and spread arguments, of variadic parameters.
+- Each iteration of a top-level `for` loop has its own variables.
+- A native number variable is bound to the Go variable itself, so changes
+  are seen on both sides.
+
 ## [0.5.0] - 2026-06-23
 
 94 of 169 bridged standard-library packages and 104 of 108 curated

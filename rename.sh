@@ -1,9 +1,9 @@
 #!/bin/sh
 # rename.sh renames the module of this fork from github.com/mvm-sh/mvm to
-# github.com/cogentcore/mvm, which the cogentcore branch publishes: the
-# feature branches (goscript, christmas-island, ...), and main, keep the
-# upstream path so that their changes stay clean patches against upstream. It
-# is idempotent: after merging a feature branch into cogentcore (resolving any
+# github.com/cogentcore/mvm, which the main branch has: the upstream branch,
+# and those based on it (christmas-island, goscript, ...), keep the upstream
+# path so that their changes stay clean patches against upstream. It is
+# idempotent: after merging such a branch into main (resolving any
 # conflicts in favor of that branch), run it to rename the paths in new code,
 # then commit. README.md and CONTRIBUTING.md are left alone: there the
 # upstream path names the upstream project (see "Branches of this fork").

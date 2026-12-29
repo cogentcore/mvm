@@ -14,14 +14,41 @@ programs.
 > and the embedding API will still change. Pin a commit if you depend
 > on it.
 
-> **This is the Cogent Core fork of [mvm-sh/mvm](https://github.com/mvm-sh/mvm).**
-> The `cogentcore` branch, with the module renamed to
-> `github.com/cogentcore/mvm`, is the one to depend on. `main` mirrors
-> upstream. See [CONTRIBUTING.md](CONTRIBUTING.md#branches-of-this-fork)
-> for how the branches fit together.
+## About this fork
+
+This is the [Cogent Core](https://github.com/cogentcore/core) fork of
+[mvm-sh/mvm](https://github.com/mvm-sh/mvm), the original project by
+Marc Vertes, which most of the code comes from. It is a separate, long-term
+fork with its own module path, `github.com/cogentcore/mvm`, and it is
+developed on `main`. It still takes changes from upstream, and is where
+changes that Cogent Core needs go first.
+
+It adds, among other things:
+
+- **[GoScript](https://github.com/s4wave/goscript) support**: mvm itself
+  can be compiled to TypeScript, to run Go code in a web page as part of a
+  JavaScript app, without wasm. The parts that depend on the memory layout
+  of the Go runtime have a `goscript` version, with TypeScript overrides
+  in [`gsoverride/`](gsoverride/). The `mvmnosrc` build tag leaves out the
+  bundled standard library sources, for a much smaller download. Cogent
+  Core uses this for the interactive code examples in its docs.
+- **Embedding**: running code can be interrupted, errors come with source
+  positions and messages, `extract -register` generates bindings for your
+  own packages, including generic functions, and many cases of evaluating
+  code in steps, as a REPL or a notebook does, are fixed.
+- **Go 1.27** support.
+
+Another major fork is
+[christmas-island/mvm](https://github.com/christmas-island/mvm), whose work
+includes sharing synthesized types and method stubs between many
+interpreters, and freeing them when an interpreter is closed. This fork
+includes many of those changes.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md#branches-of-this-fork) for the
+branches, and how changes from the other two come in.
 
 Want to kick the tires without installing anything?
-Try it in the browser at the [mvm playground](https://mvm.sh/playground).
+Try upstream mvm in the browser at the [mvm playground](https://mvm.sh/playground).
 
 ## Features
 
@@ -39,6 +66,7 @@ A matrix records how the standard library and a curated set of popular external
 packages fare when their own test suites run under `mvm test`.
 Each package gets a tier (all tests pass, some pass, fails to load, or no
 runnable tests) and a tests-passing ratio, with an aggregate trend over time.
+The published numbers are those of upstream mvm.
 
 <!-- compat:start -->
 Stdlib: 94/169 packages fully pass; external: 113/116 fully pass (as of 2026-07-02).
@@ -66,7 +94,7 @@ varies too much for meaningful microbench numbers).
 
 ## Why mvm?
 
-_Disclosure: I (@mvertes) also created yaegi at Traefik, in addition to mvm._
+_Disclosure: the author of mvm (@mvertes) also created yaegi at Traefik._
 
 There are several Go interpreters; mvm fills a different slot:
 
@@ -146,11 +174,10 @@ make lint    # golangci-lint
 
 ## Questions and discussions
 
-[GitHub Discussions](https://github.com/cogentcore/mvm/discussions) is the
-preferred place to ask anything mvm-related: how to do something, whether
-a behavior is a bug or a misuse, or to float an idea for a new feature
-before it becomes an issue or a pull request.
-When in doubt, start a discussion.
+For anything about this fork, start a thread in the
+[Cogent Core discussions](https://github.com/cogentcore/core/discussions).
+For mvm in general, see the
+[upstream discussions](https://github.com/mvm-sh/mvm/discussions).
 
 ## Contributing
 
