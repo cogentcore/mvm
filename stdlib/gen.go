@@ -1,5 +1,5 @@
 // Code generation directive for stdlib bindings.
-// Run "go generate ./stdlib" to regenerate all binding files.
+// Run "go generate ./stdlib" with Go 1.27 or later to regenerate all binding files.
 //
 // Public stdlib packages intentionally not bound here:
 //   - unsafe, plugin, runtime/race: cannot be exposed via reflect bindings
@@ -46,6 +46,7 @@ package stdlib
 //go:generate go run ../cmd/extract -stdlib crypto/hmac $GOROOT/src/crypto/hmac
 //go:generate go run ../cmd/extract -stdlib crypto/hpke $GOROOT/src/crypto/hpke
 //go:generate go run ../cmd/extract -stdlib crypto/md5 $GOROOT/src/crypto/md5
+//go:generate go run ../cmd/extract -stdlib crypto/mldsa $GOROOT/src/crypto/mldsa
 //go:generate go run ../cmd/extract -stdlib crypto/mlkem $GOROOT/src/crypto/mlkem
 //go:generate go run ../cmd/extract -stdlib crypto/mlkem/mlkemtest $GOROOT/src/crypto/mlkem/mlkemtest
 //go:generate go run ../cmd/extract -stdlib crypto/pbkdf2 $GOROOT/src/crypto/pbkdf2
@@ -183,4 +184,5 @@ package stdlib
 //go:generate go run ../cmd/extract -stdlib unicode/utf16 $GOROOT/src/unicode/utf16
 //go:generate go run ../cmd/extract -stdlib unicode/utf8 $GOROOT/src/unicode/utf8
 //go:generate go run ../cmd/extract -stdlib unique $GOROOT/src/unique
+//go:generate go run ../cmd/extract -stdlib uuid $GOROOT/src/uuid
 //go:generate go run ../cmd/extract -stdlib weak $GOROOT/src/weak

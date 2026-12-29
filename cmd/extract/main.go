@@ -395,6 +395,9 @@ func runGen(outDir, dir, importPath string) error {
 	// Split out symbols that are gated by a per-symbol build tag. The base
 	// file gets the remainder; each tag gets a supplement file.
 	tagged := taggedSymbols(importPath)
+	for name := range tagged {
+		delete(constExacts, name) // the base file has them, for any release
+	}
 	baseValues, taggedValues := splitByTag(values, tagged)
 	baseVars, taggedVars := splitByTag(vars, tagged)
 	baseTypes, taggedTypes := splitByTag(types, tagged)
@@ -421,7 +424,7 @@ func runGen(outDir, dir, importPath string) error {
 		suppName := supplementFilename(importPath, tag, *targetOS, *targetArch)
 		// Float constants are platform-independent and never tagged, so the
 		// high-precision registry is emitted only in the base file.
-		if err := writeBinding(filepath.Join(outDir, suppName), importPath, wasmDropTag(importPath, tag), true, tv, tvars, ttypes, typedConsts, nil); err != nil {
+		if err := writeBinding(filepath.Join(outDir, suppName), importPath, supplementTag(importPath, tag), true, tv, tvars, ttypes, typedConsts, nil); err != nil {
 			return err
 		}
 	}

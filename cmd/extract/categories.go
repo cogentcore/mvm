@@ -61,7 +61,9 @@ var Core = map[string]bool{
 // for whole stdlib packages that only build on newer Go releases.
 // Per-symbol additions go in SymbolBuildTags instead.
 var BuildTags = map[string]string{
-	"runtime/cgo": "cgo",
+	"runtime/cgo":  "cgo",
+	"crypto/mldsa": go127,
+	"uuid":         go127,
 	// Interpreted from the mirror on wasm, not bridged; each must be in ~/src/std.
 	// goscript bridges them: its native code calls interpreted methods.
 	"errors":          "!wasm || goscript",
@@ -138,6 +140,16 @@ var WasmDropExact = map[string]bool{
 	"testing/cryptotest":  true,
 }
 
+// supplementTag returns the build constraint of a supplement file for the
+// symbols with the given tag: a package that is not bridged on wasm has no
+// base file there, so it cannot have a supplement either.
+func supplementTag(importPath, tag string) string {
+	if strings.HasPrefix(BuildTags[importPath], "!wasm") {
+		return tag + " && !wasm"
+	}
+	return wasmDropTag(importPath, tag)
+}
+
 func isWasmDropped(importPath string) bool {
 	if WasmKeepExact[importPath] {
 		return false
@@ -178,14 +190,33 @@ func goscriptDropTag(importPath, goos, tag string) string {
 // Go release, keyed by import path then by build expression.
 // Tagged symbols are emitted in a supplement file <pkg>_<suffix>.go (e.g. crypto_go127.go).
 //
-// Empty: the go.mod floor (go1.26) absorbs every symbol added through go1.26.
-// Populate when a release past the floor adds symbols. This list is hand-maintained.
-var SymbolBuildTags = map[string]map[string][]string{}
+// The go.mod floor (go1.26) absorbs every symbol added through go1.26. This list
+// of those of later releases is hand-maintained, from a comparison of the output
+// of extract -list for the packages of the two releases.
+var SymbolBuildTags = map[string]map[string][]string{
+	"bytes":               {go127: {"CutLast"}},
+	"crypto":              {go127: {"MLDSAMu"}},
+	"crypto/tls":          {go127: {"MLDSA44", "MLDSA65", "MLDSA87", "MLKEM1024"}},
+	"crypto/x509":         {go127: {"MLDSA", "MLDSA44", "MLDSA65", "MLDSA87"}},
+	"database/sql":        {go127: {"ConvertAssign"}},
+	"database/sql/driver": {go127: {"RowsColumnScanner", "ScanContext"}},
+	"go/constant":         {go127: {"StringLen"}},
+	"go/types":            {go127: {"Hasher", "HasherIgnoreTags"}},
+	"math/big":            {go127: {"Ceil", "Floor", "Round", "Trunc"}},
+	"net/http":            {go127: {"DefaultMaxHeaderValueCount"}},
+	"net/http/httptest":   {go127: {"NewTestServer"}},
+	"strings":             {go127: {"CutLast"}},
+	"testing/synctest":    {go127: {"Sleep"}},
+	"unicode":             {go127: {"Beria_Erfe", "Garay", "Gurung_Khema", "IDS_Unary_Operator", "ID_Compat_Math_Continue", "ID_Compat_Math_Start", "Kirat_Rai", "Modifier_Combining_Mark", "Ol_Onal", "Sidetic", "Sunuwar", "Tai_Yo", "Todhri", "Tolong_Siki", "Tulu_Tigalari"}},
+}
+
+// go127 is for what is new in Go 1.27. The packages of goscript do not have it.
+const go127 = "go1.27 && !goscript"
 
 // tagFileSuffix maps a build expression to the filename suffix used for
 // supplement files. Only expressions actually used in SymbolBuildTags need
 // to be listed.
-var tagFileSuffix = map[string]string{}
+var tagFileSuffix = map[string]string{go127: "go127"}
 
 func subDir(importPath string) string {
 	if Core[importPath] {
