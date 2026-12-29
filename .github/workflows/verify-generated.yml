@@ -49,9 +49,19 @@ jobs:
       # stdlib/src.zip is excluded: the committed zip (upstream 0259973) was
       # built from a mvm-sh/std change (internal/godebug Setting.Name) that is
       # not on any published std commit, so no std checkout reproduces it.
+      # The other zips are compared by content, as the compressed bytes depend on
+      # the version of Go.
       - name: Verify no drift
         run: |
-          if ! git diff --exit-code -- . ':(exclude)stdlib/src.zip'; then
+          fail=0
+          git diff --exit-code -- . ':(exclude)stdlib/*.zip' || fail=1
+          list() { unzip -v "$1" | awk 'length($7) == 8 && $7 ~ /^[0-9a-f]+$/ { print $1, $7, $8 }'; }
+          for z in stdlib/xnet.zip stdlib/xtext.zip; do
+            git show "HEAD:$z" > "$RUNNER_TEMP/old.zip"
+            test -n "$(list "$z")" || fail=1
+            diff <(list "$RUNNER_TEMP/old.zip") <(list "$z") || fail=1
+          done
+          if [ $fail -ne 0 ]; then
             echo "::error::Generated files are out of date. Run 'make generate' locally and commit the result."
             exit 1
           fi

@@ -394,7 +394,7 @@ func runGen(outDir, dir, importPath string) error {
 
 	// Split out symbols that are gated by a per-symbol build tag. The base
 	// file gets the remainder; each tag gets a supplement file.
-	tagged := taggedSymbols(importPath)
+	tagged := taggedSymbols(importPath, *targetOS)
 	for name := range tagged {
 		delete(constExacts, name) // the base file has them, for any release
 	}
@@ -522,8 +522,13 @@ func writeBinding(path, importPath, buildTag string, supplement bool, values, va
 	return err
 }
 
-func taggedSymbols(importPath string) map[string]string {
+// taggedSymbols returns the build tags of symbols of a package. The symbols of
+// one goos, if given, have the key "importPath@goos".
+func taggedSymbols(importPath, goos string) map[string]string {
 	tags := SymbolBuildTags[importPath]
+	if t, ok := SymbolBuildTags[importPath+"@"+goos]; ok {
+		tags = t
+	}
 	if len(tags) == 0 {
 		return nil
 	}

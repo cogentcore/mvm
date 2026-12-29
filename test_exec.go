@@ -60,7 +60,7 @@ func makeTestExec(target string) string {
 		}
 	}
 	path := filepath.Join(dir, testExecName)
-	//nolint:gosec // in the directory that was just made
+	//nolint:gosec,nolintlint // in the directory that was just made; not all runs of gosec report it
 	if os.WriteFile(filepath.Join(dir, testExecInfo), []byte(strings.Join(info, "\n")), 0o600) != nil || os.Symlink(exe, path) != nil {
 		_ = os.RemoveAll(dir)
 		return name

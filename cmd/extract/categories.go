@@ -206,6 +206,7 @@ var SymbolBuildTags = map[string]map[string][]string{
 	"net/http":            {go127: {"DefaultMaxHeaderValueCount"}},
 	"net/http/httptest":   {go127: {"NewTestServer"}},
 	"strings":             {go127: {"CutLast"}},
+	"syscall@plan9":       {go127: {"Errno"}},
 	"testing/synctest":    {go127: {"Sleep"}},
 	"unicode":             {go127: {"Beria_Erfe", "Garay", "Gurung_Khema", "IDS_Unary_Operator", "ID_Compat_Math_Continue", "ID_Compat_Math_Start", "Kirat_Rai", "Modifier_Combining_Mark", "Ol_Onal", "Sidetic", "Sunuwar", "Tai_Yo", "Todhri", "Tolong_Siki", "Tulu_Tigalari"}},
 }
