@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "generatedAt": "2026-07-02T21:55:06Z",
-  "mvm": "090d6e5f5c38",
-  "go": "go1.26.4",
-  "platform": "linux/arm64",
+  "generatedAt": "2026-12-29T14:16:48Z",
+  "mvm": "66746e984a38",
+  "go": "go1.27.2",
+  "platform": "darwin/arm64",
   "summary": {
     "external": {
-      "green": 113,
-      "yellow": 3,
-      "red": 0,
+      "green": 106,
+      "yellow": 7,
+      "red": 3,
       "gray": 0,
       "total": 116,
-      "testsPass": 29368,
-      "testsTotal": 29374
+      "testsPass": 34440,
+      "testsTotal": 34463
     },
     "stdlib": {
-      "green": 94,
+      "green": 159,
       "yellow": 0,
       "red": 0,
-      "gray": 75,
-      "total": 169,
-      "testsPass": 2190,
-      "testsTotal": 2190
+      "gray": 13,
+      "total": 172,
+      "testsPass": 35670,
+      "testsTotal": 35670
     }
   },
   "groups": [
@@ -30,13 +30,13 @@
       "label": "Standard library",
       "kind": "stdlib",
       "summary": {
-        "green": 94,
+        "green": 159,
         "yellow": 0,
         "red": 0,
-        "gray": 75,
-        "total": 169,
-        "testsPass": 2190,
-        "testsTotal": 2190
+        "gray": 13,
+        "total": 172,
+        "testsPass": 35670,
+        "testsTotal": 35670
       }
     },
     {
@@ -49,8 +49,8 @@
         "red": 0,
         "gray": 0,
         "total": 5,
-        "testsPass": 382,
-        "testsTotal": 382
+        "testsPass": 383,
+        "testsTotal": 383
       }
     },
     {
@@ -72,13 +72,13 @@
       "label": "Text and i18n",
       "kind": "external",
       "summary": {
-        "green": 4,
+        "green": 3,
         "yellow": 0,
-        "red": 0,
+        "red": 1,
         "gray": 0,
         "total": 4,
-        "testsPass": 7248,
-        "testsTotal": 7248
+        "testsPass": 1133,
+        "testsTotal": 1133
       }
     },
     {
@@ -91,8 +91,8 @@
         "red": 0,
         "gray": 0,
         "total": 3,
-        "testsPass": 55,
-        "testsTotal": 56
+        "testsPass": 306,
+        "testsTotal": 317
       }
     },
     {
@@ -105,8 +105,8 @@
         "red": 0,
         "gray": 0,
         "total": 3,
-        "testsPass": 523,
-        "testsTotal": 524
+        "testsPass": 608,
+        "testsTotal": 609
       }
     },
     {
@@ -114,13 +114,13 @@
       "label": "JSON",
       "kind": "external",
       "summary": {
-        "green": 6,
-        "yellow": 0,
+        "green": 4,
+        "yellow": 2,
         "red": 0,
         "gray": 0,
         "total": 6,
-        "testsPass": 660,
-        "testsTotal": 660
+        "testsPass": 2445,
+        "testsTotal": 2447
       }
     },
     {
@@ -133,8 +133,8 @@
         "red": 0,
         "gray": 0,
         "total": 3,
-        "testsPass": 280,
-        "testsTotal": 280
+        "testsPass": 793,
+        "testsTotal": 793
       }
     },
     {
@@ -147,8 +147,8 @@
         "red": 0,
         "gray": 0,
         "total": 5,
-        "testsPass": 140,
-        "testsTotal": 140
+        "testsPass": 305,
+        "testsTotal": 305
       }
     },
     {
@@ -156,13 +156,13 @@
       "label": "Config and casting",
       "kind": "external",
       "summary": {
-        "green": 3,
-        "yellow": 1,
+        "green": 4,
+        "yellow": 0,
         "red": 0,
         "gray": 0,
         "total": 4,
-        "testsPass": 1341,
-        "testsTotal": 1345
+        "testsPass": 9744,
+        "testsTotal": 9744
       }
     },
     {
@@ -203,8 +203,8 @@
         "red": 0,
         "gray": 0,
         "total": 4,
-        "testsPass": 1017,
-        "testsTotal": 1017
+        "testsPass": 1072,
+        "testsTotal": 1072
       }
     },
     {
@@ -212,12 +212,12 @@
       "label": "Validation",
       "kind": "external",
       "summary": {
-        "green": 1,
-        "yellow": 0,
+        "green": 0,
+        "yellow": 1,
         "red": 0,
         "gray": 0,
         "total": 1,
-        "testsPass": 184,
+        "testsPass": 183,
         "testsTotal": 184
       }
     },
@@ -231,8 +231,8 @@
         "red": 0,
         "gray": 0,
         "total": 1,
-        "testsPass": 196,
-        "testsTotal": 196
+        "testsPass": 221,
+        "testsTotal": 221
       }
     },
     {
@@ -240,13 +240,13 @@
       "label": "Markdown and HTML",
       "kind": "external",
       "summary": {
-        "green": 3,
+        "green": 2,
         "yellow": 0,
-        "red": 0,
+        "red": 1,
         "gray": 0,
         "total": 3,
-        "testsPass": 175,
-        "testsTotal": 175
+        "testsPass": 171,
+        "testsTotal": 171
       }
     },
     {
@@ -259,8 +259,8 @@
         "red": 0,
         "gray": 0,
         "total": 23,
-        "testsPass": 1256,
-        "testsTotal": 1256
+        "testsPass": 1267,
+        "testsTotal": 1267
       }
     },
     {
@@ -282,13 +282,13 @@
       "label": "Databases",
       "kind": "external",
       "summary": {
-        "green": 7,
+        "green": 6,
         "yellow": 0,
-        "red": 0,
+        "red": 1,
         "gray": 0,
         "total": 7,
-        "testsPass": 2448,
-        "testsTotal": 2448
+        "testsPass": 2234,
+        "testsTotal": 2236
       }
     },
     {
@@ -301,8 +301,8 @@
         "red": 0,
         "gray": 0,
         "total": 10,
-        "testsPass": 254,
-        "testsTotal": 254
+        "testsPass": 291,
+        "testsTotal": 291
       }
     },
     {
@@ -315,8 +315,8 @@
         "red": 0,
         "gray": 0,
         "total": 16,
-        "testsPass": 4178,
-        "testsTotal": 4178
+        "testsPass": 4194,
+        "testsTotal": 4194
       }
     },
     {
@@ -324,13 +324,13 @@
       "label": "Shared gRPC dependencies",
       "kind": "external",
       "summary": {
-        "green": 8,
-        "yellow": 0,
+        "green": 6,
+        "yellow": 2,
         "red": 0,
         "gray": 0,
         "total": 8,
-        "testsPass": 8341,
-        "testsTotal": 8341
+        "testsPass": 8400,
+        "testsTotal": 8406
       }
     }
   ],
@@ -343,7 +343,7 @@
       "pass": 49,
       "fail": 0,
       "total": 49,
-      "durationMs": 324
+      "durationMs": 289
     },
     {
       "path": "github.com/agext/levenshtein",
@@ -353,17 +353,17 @@
       "pass": 2,
       "fail": 0,
       "total": 2,
-      "durationMs": 255
+      "durationMs": 338
     },
     {
       "path": "github.com/asaskevich/govalidator",
       "category": "external",
       "group": "validation",
-      "tier": "green",
-      "pass": 184,
-      "fail": 0,
+      "tier": "yellow",
+      "pass": 183,
+      "fail": 1,
       "total": 184,
-      "durationMs": 482
+      "durationMs": 786
     },
     {
       "path": "github.com/blang/semver/v4",
@@ -373,27 +373,27 @@
       "pass": 37,
       "fail": 0,
       "total": 37,
-      "durationMs": 253
+      "durationMs": 306
     },
     {
       "path": "github.com/bmatcuk/doublestar/v4",
       "category": "external",
       "group": "collections",
       "tier": "green",
-      "pass": 29,
+      "pass": 30,
       "fail": 0,
-      "total": 29,
-      "durationMs": 1091
+      "total": 30,
+      "durationMs": 1070
     },
     {
       "path": "github.com/buger/jsonparser",
       "category": "external",
       "group": "json",
       "tier": "green",
-      "pass": 451,
+      "pass": 2215,
       "fail": 0,
-      "total": 451,
-      "durationMs": 318
+      "total": 2215,
+      "durationMs": 101409
     },
     {
       "path": "github.com/cespare/xxhash/v2",
@@ -403,7 +403,7 @@
       "pass": 153,
       "fail": 0,
       "total": 153,
-      "durationMs": 482
+      "durationMs": 471
     },
     {
       "path": "github.com/davecgh/go-spew/spew",
@@ -413,17 +413,17 @@
       "pass": 14,
       "fail": 0,
       "total": 14,
-      "durationMs": 4436
+      "durationMs": 594
     },
     {
       "path": "github.com/dustin/go-humanize",
       "category": "external",
       "group": "numbers",
       "tier": "green",
-      "pass": 28,
+      "pass": 40,
       "fail": 0,
-      "total": 28,
-      "durationMs": 618
+      "total": 40,
+      "durationMs": 677
     },
     {
       "path": "github.com/fatih/color",
@@ -433,17 +433,17 @@
       "pass": 26,
       "fail": 0,
       "total": 26,
-      "durationMs": 884
+      "durationMs": 389
     },
     {
       "path": "github.com/gobwas/glob",
       "category": "external",
       "group": "collections",
       "tier": "green",
-      "pass": 78,
+      "pass": 242,
       "fail": 0,
-      "total": 78,
-      "durationMs": 2982
+      "total": 242,
+      "durationMs": 367
     },
     {
       "path": "github.com/gofrs/uuid",
@@ -453,17 +453,17 @@
       "pass": 130,
       "fail": 0,
       "total": 130,
-      "durationMs": 3187
+      "durationMs": 442
     },
     {
       "path": "github.com/golang-jwt/jwt/v5",
       "category": "external",
       "group": "auth",
       "tier": "green",
-      "pass": 196,
+      "pass": 221,
       "fail": 0,
-      "total": 196,
-      "durationMs": 564
+      "total": 221,
+      "durationMs": 588
     },
     {
       "path": "github.com/golang/protobuf/jsonpb",
@@ -473,7 +473,7 @@
       "pass": 17,
       "fail": 0,
       "total": 17,
-      "durationMs": 4170
+      "durationMs": 1049
     },
     {
       "path": "github.com/golang/protobuf/proto",
@@ -483,7 +483,7 @@
       "pass": 360,
       "fail": 0,
       "total": 360,
-      "durationMs": 6049
+      "durationMs": 2536
     },
     {
       "path": "github.com/golang/protobuf/ptypes",
@@ -493,7 +493,7 @@
       "pass": 16,
       "fail": 0,
       "total": 16,
-      "durationMs": 4216
+      "durationMs": 810
     },
     {
       "path": "github.com/google/btree",
@@ -503,17 +503,17 @@
       "pass": 18,
       "fail": 0,
       "total": 18,
-      "durationMs": 281
+      "durationMs": 282
     },
     {
       "path": "github.com/google/go-cmp/cmp",
       "category": "external",
       "group": "diff",
       "tier": "yellow",
-      "pass": 36,
-      "fail": 1,
-      "total": 37,
-      "durationMs": 1662
+      "pass": 287,
+      "fail": 11,
+      "total": 298,
+      "durationMs": 915
     },
     {
       "path": "github.com/google/shlex",
@@ -523,7 +523,7 @@
       "pass": 4,
       "fail": 0,
       "total": 4,
-      "durationMs": 211
+      "durationMs": 221
     },
     {
       "path": "github.com/google/uuid",
@@ -533,7 +533,7 @@
       "pass": 53,
       "fail": 0,
       "total": 53,
-      "durationMs": 1085
+      "durationMs": 1280
     },
     {
       "path": "github.com/gorilla/mux",
@@ -543,7 +543,7 @@
       "pass": 324,
       "fail": 0,
       "total": 324,
-      "durationMs": 623
+      "durationMs": 408
     },
     {
       "path": "github.com/hashicorp/errwrap",
@@ -553,7 +553,7 @@
       "pass": 4,
       "fail": 0,
       "total": 4,
-      "durationMs": 212
+      "durationMs": 225
     },
     {
       "path": "github.com/hashicorp/go-multierror",
@@ -563,7 +563,7 @@
       "pass": 33,
       "fail": 0,
       "total": 33,
-      "durationMs": 238
+      "durationMs": 318
     },
     {
       "path": "github.com/hashicorp/go-uuid",
@@ -573,7 +573,7 @@
       "pass": 3,
       "fail": 0,
       "total": 3,
-      "durationMs": 228
+      "durationMs": 301
     },
     {
       "path": "github.com/hashicorp/go-version",
@@ -583,7 +583,7 @@
       "pass": 34,
       "fail": 0,
       "total": 34,
-      "durationMs": 255
+      "durationMs": 241
     },
     {
       "path": "github.com/kr/pretty",
@@ -593,7 +593,7 @@
       "pass": 7,
       "fail": 1,
       "total": 8,
-      "durationMs": 325
+      "durationMs": 450
     },
     {
       "path": "github.com/microcosm-cc/bluemonday",
@@ -603,7 +603,7 @@
       "pass": 79,
       "fail": 0,
       "total": 79,
-      "durationMs": 858
+      "durationMs": 597
     },
     {
       "path": "github.com/mitchellh/go-homedir",
@@ -613,7 +613,7 @@
       "pass": 2,
       "fail": 0,
       "total": 2,
-      "durationMs": 230
+      "durationMs": 320
     },
     {
       "path": "github.com/mitchellh/mapstructure",
@@ -623,27 +623,27 @@
       "pass": 134,
       "fail": 0,
       "total": 134,
-      "durationMs": 373
+      "durationMs": 322
     },
     {
       "path": "github.com/montanaflynn/stats",
       "category": "external",
       "group": "numbers",
       "tier": "green",
-      "pass": 148,
+      "pass": 580,
       "fail": 0,
-      "total": 148,
-      "durationMs": 356
+      "total": 580,
+      "durationMs": 35069
     },
     {
       "path": "github.com/oklog/ulid/v2",
       "category": "external",
       "group": "ids",
       "tier": "green",
-      "pass": 106,
+      "pass": 107,
       "fail": 0,
-      "total": 106,
-      "durationMs": 12366
+      "total": 107,
+      "durationMs": 15193
     },
     {
       "path": "github.com/pkg/errors",
@@ -653,7 +653,7 @@
       "pass": 51,
       "fail": 0,
       "total": 51,
-      "durationMs": 3594
+      "durationMs": 805
     },
     {
       "path": "github.com/pmezard/go-difflib/difflib",
@@ -663,7 +663,7 @@
       "pass": 17,
       "fail": 0,
       "total": 17,
-      "durationMs": 4722
+      "durationMs": 528
     },
     {
       "path": "github.com/rs/xid",
@@ -673,7 +673,7 @@
       "pass": 31,
       "fail": 0,
       "total": 31,
-      "durationMs": 1226
+      "durationMs": 1301
     },
     {
       "path": "github.com/rs/zerolog",
@@ -683,7 +683,7 @@
       "pass": 462,
       "fail": 0,
       "total": 462,
-      "durationMs": 918
+      "durationMs": 878
     },
     {
       "path": "github.com/russross/blackfriday/v2",
@@ -693,7 +693,7 @@
       "pass": 65,
       "fail": 0,
       "total": 65,
-      "durationMs": 567
+      "durationMs": 481
     },
     {
       "path": "github.com/samber/lo",
@@ -703,7 +703,7 @@
       "pass": 11,
       "fail": 0,
       "total": 11,
-      "durationMs": 2529
+      "durationMs": 2468
     },
     {
       "path": "github.com/segmentio/ksuid",
@@ -713,27 +713,27 @@
       "pass": 62,
       "fail": 0,
       "total": 62,
-      "durationMs": 847
+      "durationMs": 872
     },
     {
       "path": "github.com/shopspring/decimal",
       "category": "external",
       "group": "numbers",
       "tier": "green",
-      "pass": 104,
+      "pass": 173,
       "fail": 0,
-      "total": 104,
-      "durationMs": 3956
+      "total": 173,
+      "durationMs": 16421
     },
     {
       "path": "github.com/sirupsen/logrus",
       "category": "external",
       "group": "logging",
       "tier": "green",
-      "pass": 143,
+      "pass": 198,
       "fail": 0,
-      "total": 143,
-      "durationMs": 3007
+      "total": 198,
+      "durationMs": 4488
     },
     {
       "path": "github.com/spaolacci/murmur3",
@@ -743,77 +743,77 @@
       "pass": 2,
       "fail": 0,
       "total": 2,
-      "durationMs": 3054
+      "durationMs": 424
     },
     {
       "path": "github.com/spf13/cast",
       "category": "external",
       "group": "config",
-      "tier": "yellow",
-      "pass": 1028,
-      "fail": 4,
-      "total": 1032,
-      "durationMs": 626
+      "tier": "green",
+      "pass": 9380,
+      "fail": 0,
+      "total": 9380,
+      "durationMs": 836
     },
     {
       "path": "github.com/spf13/pflag",
       "category": "external",
       "group": "config",
       "tier": "green",
-      "pass": 177,
+      "pass": 228,
       "fail": 0,
-      "total": 177,
-      "durationMs": 330
+      "total": 228,
+      "durationMs": 325
     },
     {
       "path": "github.com/stretchr/testify/assert",
       "category": "external",
       "group": "testutil",
       "tier": "green",
-      "pass": 502,
+      "pass": 587,
       "fail": 0,
-      "total": 502,
-      "durationMs": 3622
+      "total": 587,
+      "durationMs": 12338
     },
     {
       "path": "github.com/tidwall/gjson",
       "category": "external",
       "group": "json",
-      "tier": "green",
-      "pass": 96,
-      "fail": 0,
-      "total": 96,
-      "durationMs": 3770
+      "tier": "yellow",
+      "pass": 107,
+      "fail": 1,
+      "total": 108,
+      "durationMs": 22030
     },
     {
       "path": "github.com/tidwall/match",
       "category": "external",
       "group": "json",
-      "tier": "green",
+      "tier": "yellow",
       "pass": 9,
-      "fail": 0,
-      "total": 9,
-      "durationMs": 2415
+      "fail": 1,
+      "total": 10,
+      "durationMs": 59799
     },
     {
       "path": "github.com/tidwall/pretty",
       "category": "external",
       "group": "json",
       "tier": "green",
-      "pass": 11,
+      "pass": 15,
       "fail": 0,
-      "total": 11,
-      "durationMs": 23415
+      "total": 15,
+      "durationMs": 44706
     },
     {
       "path": "github.com/tidwall/sjson",
       "category": "external",
       "group": "json",
       "tier": "green",
-      "pass": 9,
+      "pass": 15,
       "fail": 0,
-      "total": 9,
-      "durationMs": 242
+      "total": 15,
+      "durationMs": 323
     },
     {
       "path": "github.com/valyala/fastjson",
@@ -823,17 +823,19 @@
       "pass": 84,
       "fail": 0,
       "total": 84,
-      "durationMs": 9945
+      "durationMs": 6504
     },
     {
       "path": "github.com/yuin/goldmark",
       "category": "external",
       "group": "markup",
-      "tier": "green",
-      "pass": 31,
+      "tier": "red",
+      "pass": 27,
       "fail": 0,
-      "total": 31,
-      "durationMs": 944
+      "total": 27,
+      "durationMs": 120004,
+      "errorClass": "timeout",
+      "errorExcerpt": "=== RUN   TestASTBlockNodeText"
     },
     {
       "path": "go.uber.org/zap",
@@ -843,37 +845,37 @@
       "pass": 386,
       "fail": 0,
       "total": 386,
-      "durationMs": 2661
+      "durationMs": 1809
     },
     {
       "path": "golang.org/x/net/html",
       "category": "external",
       "group": "grpcdeps",
-      "tier": "green",
+      "tier": "yellow",
       "pass": 7717,
-      "fail": 0,
-      "total": 7717,
-      "durationMs": 6403
+      "fail": 3,
+      "total": 7720,
+      "durationMs": 3907
     },
     {
       "path": "golang.org/x/net/http2",
       "category": "external",
       "group": "grpcdeps",
-      "tier": "green",
-      "pass": 577,
-      "fail": 0,
-      "total": 577,
-      "durationMs": 65606
+      "tier": "yellow",
+      "pass": 630,
+      "fail": 3,
+      "total": 633,
+      "durationMs": 62214
     },
     {
       "path": "golang.org/x/net/idna",
       "category": "external",
       "group": "grpcdeps",
       "tier": "green",
-      "pass": 10,
+      "pass": 11,
       "fail": 0,
-      "total": 10,
-      "durationMs": 2689
+      "total": 11,
+      "durationMs": 644
     },
     {
       "path": "golang.org/x/net/publicsuffix",
@@ -883,7 +885,7 @@
       "pass": 8,
       "fail": 0,
       "total": 8,
-      "durationMs": 8886
+      "durationMs": 1003
     },
     {
       "path": "golang.org/x/sync/errgroup",
@@ -893,27 +895,27 @@
       "pass": 6,
       "fail": 0,
       "total": 6,
-      "durationMs": 3426
+      "durationMs": 454
     },
     {
       "path": "golang.org/x/sync/semaphore",
       "category": "external",
       "group": "grpcdeps",
       "tier": "green",
-      "pass": 9,
+      "pass": 12,
       "fail": 0,
-      "total": 9,
-      "durationMs": 15019
+      "total": 12,
+      "durationMs": 3973
     },
     {
       "path": "golang.org/x/sync/singleflight",
       "category": "external",
       "group": "grpcdeps",
       "tier": "green",
-      "pass": 11,
+      "pass": 13,
       "fail": 0,
-      "total": 11,
-      "durationMs": 1900
+      "total": 13,
+      "durationMs": 1045
     },
     {
       "path": "golang.org/x/sync/syncmap",
@@ -923,27 +925,27 @@
       "pass": 3,
       "fail": 0,
       "total": 3,
-      "durationMs": 4996
+      "durationMs": 3660
     },
     {
       "path": "golang.org/x/text/cases",
       "category": "external",
       "group": "text",
       "tier": "green",
-      "pass": 757,
+      "pass": 783,
       "fail": 0,
-      "total": 757,
-      "durationMs": 9347
+      "total": 783,
+      "durationMs": 3026
     },
     {
       "path": "golang.org/x/text/language",
       "category": "external",
       "group": "text",
       "tier": "green",
-      "pass": 333,
+      "pass": 334,
       "fail": 0,
-      "total": 333,
-      "durationMs": 3886
+      "total": 334,
+      "durationMs": 1690
     },
     {
       "path": "golang.org/x/text/runes",
@@ -953,17 +955,19 @@
       "pass": 10,
       "fail": 0,
       "total": 10,
-      "durationMs": 5922
+      "durationMs": 983
     },
     {
       "path": "golang.org/x/text/unicode/norm",
       "category": "external",
       "group": "text",
-      "tier": "green",
-      "pass": 6148,
+      "tier": "red",
+      "pass": 6,
       "fail": 0,
-      "total": 6148,
-      "durationMs": 31360
+      "total": 6,
+      "durationMs": 120004,
+      "errorClass": "timeout",
+      "errorExcerpt": "=== RUN   TestFlush"
     },
     {
       "path": "gonum.org/v1/gonum/blas/blas64",
@@ -973,7 +977,7 @@
       "pass": 41,
       "fail": 0,
       "total": 41,
-      "durationMs": 16531
+      "durationMs": 878
     },
     {
       "path": "gonum.org/v1/gonum/cmplxs",
@@ -983,7 +987,7 @@
       "pass": 47,
       "fail": 0,
       "total": 47,
-      "durationMs": 8766
+      "durationMs": 558
     },
     {
       "path": "gonum.org/v1/gonum/dsp/fourier",
@@ -993,7 +997,7 @@
       "pass": 12,
       "fail": 0,
       "total": 12,
-      "durationMs": 8922
+      "durationMs": 1457
     },
     {
       "path": "gonum.org/v1/gonum/floats",
@@ -1003,17 +1007,17 @@
       "pass": 47,
       "fail": 0,
       "total": 47,
-      "durationMs": 6336
+      "durationMs": 527
     },
     {
       "path": "gonum.org/v1/gonum/floats/scalar",
       "category": "external",
       "group": "gonum",
       "tier": "green",
-      "pass": 8,
+      "pass": 6,
       "fail": 0,
-      "total": 8,
-      "durationMs": 8589
+      "total": 6,
+      "durationMs": 1038
     },
     {
       "path": "gonum.org/v1/gonum/graph",
@@ -1023,7 +1027,7 @@
       "pass": 13,
       "fail": 0,
       "total": 13,
-      "durationMs": 2794
+      "durationMs": 1551
     },
     {
       "path": "gonum.org/v1/gonum/graph/path",
@@ -1033,7 +1037,7 @@
       "pass": 31,
       "fail": 0,
       "total": 31,
-      "durationMs": 43283
+      "durationMs": 43595
     },
     {
       "path": "gonum.org/v1/gonum/graph/simple",
@@ -1043,17 +1047,17 @@
       "pass": 145,
       "fail": 0,
       "total": 145,
-      "durationMs": 10505
+      "durationMs": 5161
     },
     {
       "path": "gonum.org/v1/gonum/graph/topo",
       "category": "external",
       "group": "gonum",
       "tier": "green",
-      "pass": 15,
+      "pass": 27,
       "fail": 0,
-      "total": 15,
-      "durationMs": 9694
+      "total": 27,
+      "durationMs": 5535
     },
     {
       "path": "gonum.org/v1/gonum/integrate",
@@ -1063,7 +1067,7 @@
       "pass": 3,
       "fail": 0,
       "total": 3,
-      "durationMs": 6459
+      "durationMs": 1379
     },
     {
       "path": "gonum.org/v1/gonum/interp",
@@ -1073,7 +1077,7 @@
       "pass": 28,
       "fail": 0,
       "total": 28,
-      "durationMs": 13476
+      "durationMs": 921
     },
     {
       "path": "gonum.org/v1/gonum/lapack/gonum",
@@ -1083,7 +1087,7 @@
       "pass": 137,
       "fail": 0,
       "total": 137,
-      "durationMs": 27353
+      "durationMs": 7010
     },
     {
       "path": "gonum.org/v1/gonum/mat",
@@ -1093,7 +1097,7 @@
       "pass": 196,
       "fail": 0,
       "total": 196,
-      "durationMs": 39010
+      "durationMs": 42568
     },
     {
       "path": "gonum.org/v1/gonum/mathext",
@@ -1103,7 +1107,7 @@
       "pass": 81,
       "fail": 0,
       "total": 81,
-      "durationMs": 48061
+      "durationMs": 19050
     },
     {
       "path": "gonum.org/v1/gonum/num/dual",
@@ -1113,7 +1117,7 @@
       "pass": 4,
       "fail": 0,
       "total": 4,
-      "durationMs": 5907
+      "durationMs": 556
     },
     {
       "path": "gonum.org/v1/gonum/num/quat",
@@ -1123,7 +1127,7 @@
       "pass": 25,
       "fail": 0,
       "total": 25,
-      "durationMs": 9669
+      "durationMs": 604
     },
     {
       "path": "gonum.org/v1/gonum/optimize",
@@ -1133,7 +1137,7 @@
       "pass": 24,
       "fail": 0,
       "total": 24,
-      "durationMs": 71995
+      "durationMs": 10265
     },
     {
       "path": "gonum.org/v1/gonum/spatial/kdtree",
@@ -1143,7 +1147,7 @@
       "pass": 17,
       "fail": 0,
       "total": 17,
-      "durationMs": 49543
+      "durationMs": 35881
     },
     {
       "path": "gonum.org/v1/gonum/spatial/r3",
@@ -1153,17 +1157,17 @@
       "pass": 38,
       "fail": 0,
       "total": 38,
-      "durationMs": 11701
+      "durationMs": 1143
     },
     {
       "path": "gonum.org/v1/gonum/stat",
       "category": "external",
       "group": "gonum",
       "tier": "green",
-      "pass": 88,
+      "pass": 89,
       "fail": 0,
-      "total": 88,
-      "durationMs": 6725
+      "total": 89,
+      "durationMs": 1488
     },
     {
       "path": "gonum.org/v1/gonum/stat/combin",
@@ -1173,7 +1177,7 @@
       "pass": 22,
       "fail": 0,
       "total": 22,
-      "durationMs": 7412
+      "durationMs": 1001
     },
     {
       "path": "gonum.org/v1/gonum/stat/distuv",
@@ -1183,7 +1187,7 @@
       "pass": 175,
       "fail": 0,
       "total": 175,
-      "durationMs": 86011
+      "durationMs": 10753
     },
     {
       "path": "gonum.org/v1/plot",
@@ -1193,7 +1197,7 @@
       "pass": 59,
       "fail": 0,
       "total": 59,
-      "durationMs": 28687
+      "durationMs": 7869
     },
     {
       "path": "google.golang.org/grpc/attributes",
@@ -1203,7 +1207,7 @@
       "pass": 12,
       "fail": 0,
       "total": 12,
-      "durationMs": 5058
+      "durationMs": 419
     },
     {
       "path": "google.golang.org/grpc/codes",
@@ -1213,47 +1217,47 @@
       "pass": 7,
       "fail": 0,
       "total": 7,
-      "durationMs": 4160
+      "durationMs": 4388
     },
     {
       "path": "google.golang.org/grpc/credentials",
       "category": "external",
       "group": "grpc",
       "tier": "green",
-      "pass": 39,
+      "pass": 53,
       "fail": 0,
-      "total": 39,
-      "durationMs": 15112
+      "total": 53,
+      "durationMs": 5306
     },
     {
       "path": "google.golang.org/grpc/encoding",
       "category": "external",
       "group": "grpc",
       "tier": "green",
-      "pass": 20,
+      "pass": 21,
       "fail": 0,
-      "total": 20,
-      "durationMs": 7013
+      "total": 21,
+      "durationMs": 13204
     },
     {
       "path": "google.golang.org/grpc/mem",
       "category": "external",
       "group": "grpc",
       "tier": "green",
-      "pass": 92,
+      "pass": 94,
       "fail": 0,
-      "total": 92,
-      "durationMs": 9819
+      "total": 94,
+      "durationMs": 2564
     },
     {
       "path": "google.golang.org/grpc/metadata",
       "category": "external",
       "group": "grpc",
       "tier": "green",
-      "pass": 13,
+      "pass": 32,
       "fail": 0,
-      "total": 13,
-      "durationMs": 3535
+      "total": 32,
+      "durationMs": 632
     },
     {
       "path": "google.golang.org/grpc/peer",
@@ -1263,7 +1267,7 @@
       "pass": 7,
       "fail": 0,
       "total": 7,
-      "durationMs": 2956
+      "durationMs": 493
     },
     {
       "path": "google.golang.org/grpc/resolver",
@@ -1273,17 +1277,17 @@
       "pass": 20,
       "fail": 0,
       "total": 20,
-      "durationMs": 3266
+      "durationMs": 6543
     },
     {
       "path": "google.golang.org/grpc/stats",
       "category": "external",
       "group": "grpc",
       "tier": "green",
-      "pass": 22,
+      "pass": 23,
       "fail": 0,
-      "total": 22,
-      "durationMs": 9366
+      "total": 23,
+      "durationMs": 4878
     },
     {
       "path": "google.golang.org/grpc/status",
@@ -1293,37 +1297,37 @@
       "pass": 22,
       "fail": 0,
       "total": 22,
-      "durationMs": 9338
+      "durationMs": 6278
     },
     {
       "path": "google.golang.org/protobuf/encoding/protodelim",
       "category": "external",
       "group": "protobuf",
       "tier": "green",
-      "pass": 9,
+      "pass": 10,
       "fail": 0,
-      "total": 9,
-      "durationMs": 4091
+      "total": 10,
+      "durationMs": 1063
     },
     {
       "path": "google.golang.org/protobuf/encoding/protojson",
       "category": "external",
       "group": "protobuf",
       "tier": "green",
-      "pass": 465,
+      "pass": 472,
       "fail": 0,
-      "total": 465,
-      "durationMs": 28217
+      "total": 472,
+      "durationMs": 1459
     },
     {
       "path": "google.golang.org/protobuf/encoding/prototext",
       "category": "external",
       "group": "protobuf",
       "tier": "green",
-      "pass": 282,
+      "pass": 289,
       "fail": 0,
-      "total": 282,
-      "durationMs": 45925
+      "total": 289,
+      "durationMs": 1367
     },
     {
       "path": "google.golang.org/protobuf/encoding/protowire",
@@ -1333,7 +1337,7 @@
       "pass": 92,
       "fail": 0,
       "total": 92,
-      "durationMs": 30710
+      "durationMs": 535
     },
     {
       "path": "google.golang.org/protobuf/proto",
@@ -1343,17 +1347,17 @@
       "pass": 2800,
       "fail": 0,
       "total": 2800,
-      "durationMs": 9550
+      "durationMs": 5276
     },
     {
       "path": "google.golang.org/protobuf/reflect/protodesc",
       "category": "external",
       "group": "protobuf",
       "tier": "green",
-      "pass": 86,
+      "pass": 87,
       "fail": 0,
-      "total": 86,
-      "durationMs": 4774
+      "total": 87,
+      "durationMs": 22692
     },
     {
       "path": "google.golang.org/protobuf/reflect/protoreflect",
@@ -1363,7 +1367,7 @@
       "pass": 6,
       "fail": 0,
       "total": 6,
-      "durationMs": 12726
+      "durationMs": 458
     },
     {
       "path": "google.golang.org/protobuf/reflect/protoregistry",
@@ -1373,7 +1377,7 @@
       "pass": 16,
       "fail": 0,
       "total": 16,
-      "durationMs": 10765
+      "durationMs": 835
     },
     {
       "path": "google.golang.org/protobuf/types/dynamicpb",
@@ -1383,7 +1387,7 @@
       "pass": 17,
       "fail": 0,
       "total": 17,
-      "durationMs": 3681
+      "durationMs": 2006
     },
     {
       "path": "google.golang.org/protobuf/types/known/anypb",
@@ -1393,7 +1397,7 @@
       "pass": 2,
       "fail": 0,
       "total": 2,
-      "durationMs": 2288
+      "durationMs": 888
     },
     {
       "path": "google.golang.org/protobuf/types/known/durationpb",
@@ -1403,7 +1407,7 @@
       "pass": 2,
       "fail": 0,
       "total": 2,
-      "durationMs": 9187
+      "durationMs": 3286
     },
     {
       "path": "google.golang.org/protobuf/types/known/structpb",
@@ -1413,7 +1417,7 @@
       "pass": 6,
       "fail": 0,
       "total": 6,
-      "durationMs": 11181
+      "durationMs": 1167
     },
     {
       "path": "google.golang.org/protobuf/types/known/timestamppb",
@@ -1423,7 +1427,7 @@
       "pass": 2,
       "fail": 0,
       "total": 2,
-      "durationMs": 10705
+      "durationMs": 882
     },
     {
       "path": "gorm.io/gorm",
@@ -1433,7 +1437,7 @@
       "pass": 11,
       "fail": 0,
       "total": 11,
-      "durationMs": 2137
+      "durationMs": 1064
     },
     {
       "path": "gorm.io/gorm/callbacks",
@@ -1443,17 +1447,17 @@
       "pass": 12,
       "fail": 0,
       "total": 12,
-      "durationMs": 3433
+      "durationMs": 974
     },
     {
       "path": "gorm.io/gorm/clause",
       "category": "external",
       "group": "database",
       "tier": "green",
-      "pass": 118,
+      "pass": 120,
       "fail": 0,
-      "total": 118,
-      "durationMs": 5278
+      "total": 120,
+      "durationMs": 1827
     },
     {
       "path": "gorm.io/gorm/logger",
@@ -1463,7 +1467,7 @@
       "pass": 1,
       "fail": 0,
       "total": 1,
-      "durationMs": 2023
+      "durationMs": 463
     },
     {
       "path": "gorm.io/gorm/schema",
@@ -1473,67 +1477,68 @@
       "pass": 2048,
       "fail": 0,
       "total": 2048,
-      "durationMs": 4250
+      "durationMs": 1204
     },
     {
       "path": "gorm.io/gorm/utils",
       "category": "external",
       "group": "database",
       "tier": "green",
-      "pass": 41,
+      "pass": 42,
       "fail": 0,
-      "total": 41,
-      "durationMs": 1882
+      "total": 42,
+      "durationMs": 284
     },
     {
       "path": "modernc.org/sqlite",
       "category": "external",
       "group": "database",
-      "tier": "green",
-      "pass": 217,
-      "fail": 0,
-      "total": 217,
-      "durationMs": 101759
+      "tier": "red",
+      "pass": 0,
+      "fail": 2,
+      "total": 2,
+      "durationMs": 9114,
+      "errorClass": "tests-fail"
     },
     {
       "path": "archive/tar",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 99,
       "fail": 0,
-      "total": 1,
-      "durationMs": 428
+      "total": 99,
+      "durationMs": 7474
     },
     {
       "path": "archive/zip",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 91,
       "fail": 0,
-      "total": 1,
-      "durationMs": 425
+      "total": 91,
+      "durationMs": 719
     },
     {
       "path": "bufio",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 9,
+      "pass": 8,
       "fail": 0,
-      "total": 9,
-      "durationMs": 492
+      "total": 8,
+      "durationMs": 513
     },
     {
       "path": "bytes",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 153,
+      "pass": 150,
       "fail": 0,
-      "total": 153,
-      "durationMs": 22874
+      "total": 150,
+      "durationMs": 26681
     },
     {
       "path": "cmp",
@@ -1543,87 +1548,87 @@
       "pass": 8,
       "fail": 0,
       "total": 8,
-      "durationMs": 308
+      "durationMs": 370
     },
     {
       "path": "compress/bzip2",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 4,
       "fail": 0,
-      "total": 0,
-      "durationMs": 352
+      "total": 4,
+      "durationMs": 2291
     },
     {
       "path": "compress/flate",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 3,
+      "pass": 127,
       "fail": 0,
-      "total": 3,
-      "durationMs": 366
+      "total": 127,
+      "durationMs": 32598
     },
     {
       "path": "compress/gzip",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 3,
+      "pass": 16,
       "fail": 0,
-      "total": 3,
-      "durationMs": 681
+      "total": 16,
+      "durationMs": 781
     },
     {
       "path": "compress/lzw",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 17,
       "fail": 0,
-      "total": 0,
-      "durationMs": 300
+      "total": 17,
+      "durationMs": 4232
     },
     {
       "path": "compress/zlib",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 8,
       "fail": 0,
-      "total": 2,
-      "durationMs": 325
+      "total": 8,
+      "durationMs": 1227
     },
     {
       "path": "container/heap",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 9,
       "fail": 0,
-      "total": 2,
-      "durationMs": 344
+      "total": 9,
+      "durationMs": 670
     },
     {
       "path": "container/list",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 11,
       "fail": 0,
-      "total": 1,
-      "durationMs": 314
+      "total": 11,
+      "durationMs": 561
     },
     {
       "path": "container/ring",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 7,
+      "pass": 15,
       "fail": 0,
-      "total": 7,
-      "durationMs": 289
+      "total": 15,
+      "durationMs": 572
     },
     {
       "path": "context",
@@ -1633,57 +1638,57 @@
       "pass": 1,
       "fail": 0,
       "total": 1,
-      "durationMs": 467
+      "durationMs": 784
     },
     {
       "path": "crypto",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 7,
+      "pass": 13,
       "fail": 0,
-      "total": 7,
-      "durationMs": 480
+      "total": 13,
+      "durationMs": 597
     },
     {
       "path": "crypto/aes",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 58,
       "fail": 0,
-      "total": 0,
-      "durationMs": 334
+      "total": 58,
+      "durationMs": 575
     },
     {
       "path": "crypto/cipher",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 7,
+      "pass": 16994,
       "fail": 0,
-      "total": 7,
-      "durationMs": 8884
+      "total": 16994,
+      "durationMs": 11750
     },
     {
       "path": "crypto/des",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 55,
       "fail": 0,
-      "total": 0,
-      "durationMs": 6644
+      "total": 55,
+      "durationMs": 1024
     },
     {
       "path": "crypto/dsa",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 4,
       "fail": 0,
-      "total": 0,
-      "durationMs": 310
+      "total": 4,
+      "durationMs": 3690
     },
     {
       "path": "crypto/ecdh",
@@ -1693,7 +1698,7 @@
       "pass": 47,
       "fail": 0,
       "total": 47,
-      "durationMs": 509
+      "durationMs": 907
     },
     {
       "path": "crypto/ecdsa",
@@ -1703,27 +1708,27 @@
       "pass": 5,
       "fail": 0,
       "total": 5,
-      "durationMs": 333
+      "durationMs": 705
     },
     {
       "path": "crypto/ed25519",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 8,
       "fail": 0,
-      "total": 0,
-      "durationMs": 5431
+      "total": 8,
+      "durationMs": 22894
     },
     {
       "path": "crypto/elliptic",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 81,
       "fail": 0,
-      "total": 0,
-      "durationMs": 316
+      "total": 81,
+      "durationMs": 28607
     },
     {
       "path": "crypto/fips140",
@@ -1733,67 +1738,87 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 528
+      "durationMs": 1053
     },
     {
       "path": "crypto/hkdf",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 4,
       "fail": 0,
-      "total": 0,
-      "durationMs": 2366
+      "total": 4,
+      "durationMs": 418
     },
     {
       "path": "crypto/hmac",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 233,
       "fail": 0,
-      "total": 0,
-      "durationMs": 318
+      "total": 233,
+      "durationMs": 28689
     },
     {
       "path": "crypto/hpke",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 192,
       "fail": 0,
-      "total": 0,
-      "durationMs": 329
+      "total": 192,
+      "durationMs": 4728
     },
     {
       "path": "crypto/md5",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 17,
       "fail": 0,
-      "total": 2,
-      "durationMs": 372
+      "total": 17,
+      "durationMs": 1498
+    },
+    {
+      "path": "crypto/mldsa",
+      "category": "stdlib",
+      "group": "stdlib",
+      "tier": "green",
+      "pass": 44,
+      "fail": 0,
+      "total": 44,
+      "durationMs": 26070
     },
     {
       "path": "crypto/mlkem",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 8,
       "fail": 0,
-      "total": 0,
-      "durationMs": 6382
+      "total": 8,
+      "durationMs": 6329
     },
     {
-      "path": "crypto/pbkdf2",
+      "path": "crypto/mlkem/mlkemtest",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "gray",
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 4154
+      "durationMs": 902
+    },
+    {
+      "path": "crypto/pbkdf2",
+      "category": "stdlib",
+      "group": "stdlib",
+      "tier": "green",
+      "pass": 5,
+      "fail": 0,
+      "total": 5,
+      "durationMs": 2166
     },
     {
       "path": "crypto/rand",
@@ -1803,97 +1828,97 @@
       "pass": 297,
       "fail": 0,
       "total": 297,
-      "durationMs": 401
+      "durationMs": 462
     },
     {
       "path": "crypto/rc4",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 75,
       "fail": 0,
-      "total": 0,
-      "durationMs": 358
+      "total": 75,
+      "durationMs": 4158
     },
     {
       "path": "crypto/rsa",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 53,
       "fail": 0,
-      "total": 0,
-      "durationMs": 2126
+      "total": 53,
+      "durationMs": 75546
     },
     {
       "path": "crypto/sha1",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 17,
       "fail": 0,
-      "total": 2,
-      "durationMs": 367
+      "total": 17,
+      "durationMs": 3324
     },
     {
       "path": "crypto/sha256",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 33,
       "fail": 0,
-      "total": 2,
-      "durationMs": 310
+      "total": 33,
+      "durationMs": 5316
     },
     {
       "path": "crypto/sha3",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 55,
       "fail": 0,
-      "total": 0,
-      "durationMs": 552
+      "total": 55,
+      "durationMs": 12102
     },
     {
       "path": "crypto/sha512",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 48,
       "fail": 0,
-      "total": 0,
-      "durationMs": 331
+      "total": 48,
+      "durationMs": 4541
     },
     {
       "path": "crypto/subtle",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 3,
+      "pass": 8,
       "fail": 0,
-      "total": 3,
-      "durationMs": 997
+      "total": 8,
+      "durationMs": 2852
     },
     {
       "path": "crypto/tls",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 603,
       "fail": 0,
-      "total": 0,
-      "durationMs": 367
+      "total": 603,
+      "durationMs": 15104
     },
     {
       "path": "crypto/x509",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 565,
       "fail": 0,
-      "total": 0,
-      "durationMs": 542
+      "total": 565,
+      "durationMs": 5620
     },
     {
       "path": "crypto/x509/pkix",
@@ -1903,37 +1928,37 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 381
+      "durationMs": 697
     },
     {
       "path": "database/sql",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 428,
       "fail": 0,
-      "total": 0,
-      "durationMs": 366
+      "total": 428,
+      "durationMs": 1800
     },
     {
       "path": "database/sql/driver",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 1,
       "fail": 0,
-      "total": 0,
-      "durationMs": 488
+      "total": 1,
+      "durationMs": 699
     },
     {
       "path": "debug/buildinfo",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 205,
       "fail": 0,
-      "total": 0,
-      "durationMs": 2197
+      "total": 205,
+      "durationMs": 935
     },
     {
       "path": "debug/dwarf",
@@ -1943,57 +1968,57 @@
       "pass": 32,
       "fail": 0,
       "total": 32,
-      "durationMs": 513
+      "durationMs": 564
     },
     {
       "path": "debug/elf",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 37,
       "fail": 0,
-      "total": 0,
-      "durationMs": 318
+      "total": 37,
+      "durationMs": 1890
     },
     {
       "path": "debug/gosym",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 7,
       "fail": 0,
-      "total": 0,
-      "durationMs": 334
+      "total": 7,
+      "durationMs": 699
     },
     {
       "path": "debug/macho",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 7,
       "fail": 0,
-      "total": 0,
-      "durationMs": 359
+      "total": 7,
+      "durationMs": 525
     },
     {
       "path": "debug/pe",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 6,
       "fail": 0,
-      "total": 0,
-      "durationMs": 379
+      "total": 6,
+      "durationMs": 594
     },
     {
       "path": "debug/plan9obj",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 2,
       "fail": 0,
-      "total": 0,
-      "durationMs": 327
+      "total": 2,
+      "durationMs": 649
     },
     {
       "path": "embed",
@@ -2003,7 +2028,7 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 592
+      "durationMs": 484
     },
     {
       "path": "encoding",
@@ -2013,117 +2038,117 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 236
+      "durationMs": 297
     },
     {
       "path": "encoding/ascii85",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 9,
       "fail": 0,
-      "total": 0,
-      "durationMs": 308
+      "total": 9,
+      "durationMs": 461
     },
     {
       "path": "encoding/asn1",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 48,
       "fail": 0,
-      "total": 0,
-      "durationMs": 294
+      "total": 48,
+      "durationMs": 556
     },
     {
       "path": "encoding/base32",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 5,
+      "pass": 31,
       "fail": 0,
-      "total": 5,
-      "durationMs": 284
+      "total": 31,
+      "durationMs": 635
     },
     {
       "path": "encoding/base64",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 6,
+      "pass": 23,
       "fail": 0,
-      "total": 6,
-      "durationMs": 628
+      "total": 23,
+      "durationMs": 560
     },
     {
       "path": "encoding/binary",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 10,
+      "pass": 136,
       "fail": 0,
-      "total": 10,
-      "durationMs": 308
+      "total": 136,
+      "durationMs": 556
     },
     {
       "path": "encoding/csv",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 5,
+      "pass": 76,
       "fail": 0,
-      "total": 5,
-      "durationMs": 361
+      "total": 76,
+      "durationMs": 828
     },
     {
       "path": "encoding/gob",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 3,
+      "pass": 99,
       "fail": 0,
-      "total": 3,
-      "durationMs": 384
+      "total": 99,
+      "durationMs": 1035
     },
     {
       "path": "encoding/hex",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 6,
+      "pass": 18,
       "fail": 0,
-      "total": 6,
-      "durationMs": 1103
+      "total": 18,
+      "durationMs": 600
     },
     {
       "path": "encoding/json",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 13,
+      "pass": 575,
       "fail": 0,
-      "total": 13,
-      "durationMs": 347
+      "total": 575,
+      "durationMs": 25855
     },
     {
       "path": "encoding/pem",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 19,
       "fail": 0,
-      "total": 2,
-      "durationMs": 684
+      "total": 19,
+      "durationMs": 607
     },
     {
       "path": "encoding/xml",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 5,
+      "pass": 397,
       "fail": 0,
-      "total": 5,
-      "durationMs": 348
+      "total": 397,
+      "durationMs": 5054
     },
     {
       "path": "errors",
@@ -2133,27 +2158,27 @@
       "pass": 92,
       "fail": 0,
       "total": 92,
-      "durationMs": 206
+      "durationMs": 395
     },
     {
       "path": "expvar",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 11,
       "fail": 0,
-      "total": 0,
-      "durationMs": 239
+      "total": 11,
+      "durationMs": 359
     },
     {
       "path": "flag",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 27,
+      "pass": 28,
       "fail": 0,
-      "total": 27,
-      "durationMs": 303
+      "total": 28,
+      "durationMs": 1770
     },
     {
       "path": "fmt",
@@ -2163,7 +2188,7 @@
       "pass": 79,
       "fail": 0,
       "total": 79,
-      "durationMs": 1047
+      "durationMs": 1102
     },
     {
       "path": "go/ast",
@@ -2173,137 +2198,137 @@
       "pass": 16,
       "fail": 0,
       "total": 16,
-      "durationMs": 355
+      "durationMs": 400
     },
     {
       "path": "go/build",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 59,
       "fail": 0,
-      "total": 0,
-      "durationMs": 296
+      "total": 59,
+      "durationMs": 35015
     },
     {
       "path": "go/build/constraint",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 89,
       "fail": 0,
-      "total": 0,
-      "durationMs": 427
+      "total": 89,
+      "durationMs": 776
     },
     {
       "path": "go/constant",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 6,
+      "pass": 16,
       "fail": 0,
-      "total": 6,
-      "durationMs": 318
+      "total": 16,
+      "durationMs": 866
     },
     {
       "path": "go/doc",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 91,
       "fail": 0,
-      "total": 0,
-      "durationMs": 2551
+      "total": 91,
+      "durationMs": 748
     },
     {
       "path": "go/doc/comment",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 10059,
       "fail": 0,
-      "total": 0,
-      "durationMs": 451
+      "total": 10059,
+      "durationMs": 9091
     },
     {
       "path": "go/format",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 5,
       "fail": 0,
-      "total": 1,
-      "durationMs": 352
+      "total": 5,
+      "durationMs": 611
     },
     {
       "path": "go/importer",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 2,
       "fail": 0,
-      "total": 0,
-      "durationMs": 334
+      "total": 2,
+      "durationMs": 761
     },
     {
       "path": "go/parser",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 95,
       "fail": 0,
-      "total": 1,
-      "durationMs": 279
+      "total": 95,
+      "durationMs": 12287
     },
     {
       "path": "go/printer",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 48,
       "fail": 0,
-      "total": 1,
-      "durationMs": 351
+      "total": 48,
+      "durationMs": 3808
     },
     {
       "path": "go/scanner",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 25,
       "fail": 0,
-      "total": 1,
-      "durationMs": 358
+      "total": 25,
+      "durationMs": 602
     },
     {
       "path": "go/token",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 38,
       "fail": 0,
-      "total": 1,
-      "durationMs": 507
+      "total": 38,
+      "durationMs": 2279
     },
     {
       "path": "go/types",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 3,
+      "pass": 1,
       "fail": 0,
-      "total": 3,
-      "durationMs": 8021
+      "total": 1,
+      "durationMs": 5611
     },
     {
       "path": "go/version",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 3,
       "fail": 0,
-      "total": 0,
-      "durationMs": 327
+      "total": 3,
+      "durationMs": 582
     },
     {
       "path": "hash",
@@ -2313,67 +2338,67 @@
       "pass": 19,
       "fail": 0,
       "total": 19,
-      "durationMs": 277
+      "durationMs": 321
     },
     {
       "path": "hash/adler32",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 9,
       "fail": 0,
-      "total": 0,
-      "durationMs": 315
+      "total": 9,
+      "durationMs": 755
     },
     {
       "path": "hash/crc32",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 16,
       "fail": 0,
-      "total": 1,
-      "durationMs": 335
+      "total": 16,
+      "durationMs": 703
     },
     {
       "path": "hash/crc64",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 12,
       "fail": 0,
-      "total": 0,
-      "durationMs": 2002
+      "total": 12,
+      "durationMs": 592
     },
     {
       "path": "hash/fnv",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 62,
       "fail": 0,
-      "total": 0,
-      "durationMs": 332
+      "total": 62,
+      "durationMs": 581
     },
     {
       "path": "hash/maphash",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 58,
       "fail": 0,
-      "total": 0,
-      "durationMs": 304
+      "total": 58,
+      "durationMs": 1655
     },
     {
       "path": "html",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 5,
       "fail": 0,
-      "total": 2,
-      "durationMs": 241
+      "total": 5,
+      "durationMs": 357
     },
     {
       "path": "html/template",
@@ -2383,27 +2408,27 @@
       "pass": 32,
       "fail": 0,
       "total": 32,
-      "durationMs": 358
+      "durationMs": 450
     },
     {
       "path": "image",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 3,
       "fail": 0,
-      "total": 2,
-      "durationMs": 993
+      "total": 3,
+      "durationMs": 1356
     },
     {
       "path": "image/color",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 10,
       "fail": 0,
-      "total": 0,
-      "durationMs": 296
+      "total": 10,
+      "durationMs": 7340
     },
     {
       "path": "image/color/palette",
@@ -2413,77 +2438,77 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 748
+      "durationMs": 759
     },
     {
       "path": "image/draw",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 9,
       "fail": 0,
-      "total": 0,
-      "durationMs": 293
+      "total": 9,
+      "durationMs": 6325
     },
     {
       "path": "image/gif",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 28,
       "fail": 0,
-      "total": 0,
-      "durationMs": 341
+      "total": 28,
+      "durationMs": 2563
     },
     {
       "path": "image/jpeg",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 25,
       "fail": 0,
-      "total": 0,
-      "durationMs": 323
+      "total": 25,
+      "durationMs": 23280
     },
     {
       "path": "image/png",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 28,
       "fail": 0,
-      "total": 0,
-      "durationMs": 373
+      "total": 28,
+      "durationMs": 13148
     },
     {
       "path": "index/suffixarray",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 5,
       "fail": 0,
-      "total": 1,
-      "durationMs": 305
+      "total": 5,
+      "durationMs": 589
     },
     {
       "path": "io",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 41,
+      "pass": 42,
       "fail": 0,
-      "total": 41,
-      "durationMs": 440
+      "total": 42,
+      "durationMs": 498
     },
     {
       "path": "io/fs",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 22,
+      "pass": 24,
       "fail": 0,
-      "total": 22,
-      "durationMs": 455
+      "total": 24,
+      "durationMs": 519
     },
     {
       "path": "io/ioutil",
@@ -2493,27 +2518,27 @@
       "pass": 30,
       "fail": 0,
       "total": 30,
-      "durationMs": 311
+      "durationMs": 434
     },
     {
       "path": "iter",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 12,
       "fail": 0,
-      "total": 0,
-      "durationMs": 340
+      "total": 12,
+      "durationMs": 473
     },
     {
       "path": "log",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 25,
       "fail": 0,
-      "total": 2,
-      "durationMs": 232
+      "total": 25,
+      "durationMs": 6194
     },
     {
       "path": "log/slog",
@@ -2523,17 +2548,17 @@
       "pass": 10,
       "fail": 0,
       "total": 10,
-      "durationMs": 337
+      "durationMs": 387
     },
     {
       "path": "log/syslog",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 12,
       "fail": 0,
-      "total": 0,
-      "durationMs": 364
+      "total": 12,
+      "durationMs": 1860
     },
     {
       "path": "maps",
@@ -2543,7 +2568,7 @@
       "pass": 24,
       "fail": 0,
       "total": 24,
-      "durationMs": 283
+      "durationMs": 276
     },
     {
       "path": "math",
@@ -2553,7 +2578,7 @@
       "pass": 111,
       "fail": 0,
       "total": 111,
-      "durationMs": 291
+      "durationMs": 375
     },
     {
       "path": "math/big",
@@ -2563,7 +2588,7 @@
       "pass": 46,
       "fail": 0,
       "total": 46,
-      "durationMs": 380
+      "durationMs": 558
     },
     {
       "path": "math/bits",
@@ -2573,67 +2598,67 @@
       "pass": 62,
       "fail": 0,
       "total": 62,
-      "durationMs": 427
+      "durationMs": 482
     },
     {
       "path": "math/cmplx",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 3,
+      "pass": 27,
       "fail": 0,
-      "total": 3,
-      "durationMs": 292
+      "total": 27,
+      "durationMs": 582
     },
     {
       "path": "math/rand",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 6,
+      "pass": 12,
       "fail": 0,
-      "total": 6,
-      "durationMs": 518
+      "total": 12,
+      "durationMs": 1187
     },
     {
       "path": "math/rand/v2",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 25,
       "fail": 0,
-      "total": 0,
-      "durationMs": 460
+      "total": 25,
+      "durationMs": 21119
     },
     {
       "path": "mime",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 5,
+      "pass": 24,
       "fail": 0,
-      "total": 5,
-      "durationMs": 323
+      "total": 24,
+      "durationMs": 380
     },
     {
       "path": "mime/multipart",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 54,
       "fail": 0,
-      "total": 1,
-      "durationMs": 516
+      "total": 54,
+      "durationMs": 17255
     },
     {
       "path": "mime/quotedprintable",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 7,
       "fail": 0,
-      "total": 2,
-      "durationMs": 1180
+      "total": 7,
+      "durationMs": 1223
     },
     {
       "path": "net",
@@ -2643,7 +2668,7 @@
       "pass": 32,
       "fail": 0,
       "total": 32,
-      "durationMs": 1453
+      "durationMs": 798
     },
     {
       "path": "net/http",
@@ -2653,167 +2678,167 @@
       "pass": 58,
       "fail": 0,
       "total": 58,
-      "durationMs": 14047
+      "durationMs": 3053
     },
     {
       "path": "net/http/cgi",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 39,
       "fail": 0,
-      "total": 0,
-      "durationMs": 782
+      "total": 39,
+      "durationMs": 27334
     },
     {
       "path": "net/http/cookiejar",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 18,
       "fail": 0,
-      "total": 1,
-      "durationMs": 1278
+      "total": 18,
+      "durationMs": 832
     },
     {
       "path": "net/http/fcgi",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 12,
       "fail": 0,
-      "total": 0,
-      "durationMs": 733
+      "total": 12,
+      "durationMs": 968
     },
     {
       "path": "net/http/httptest",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 4,
+      "pass": 82,
       "fail": 0,
-      "total": 4,
-      "durationMs": 2245
+      "total": 82,
+      "durationMs": 2219
     },
     {
       "path": "net/http/httptrace",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 2,
       "fail": 0,
-      "total": 0,
-      "durationMs": 519
+      "total": 2,
+      "durationMs": 785
     },
     {
       "path": "net/http/httputil",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 4,
+      "pass": 65,
       "fail": 0,
-      "total": 4,
-      "durationMs": 479
+      "total": 65,
+      "durationMs": 1734
     },
     {
       "path": "net/http/pprof",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 14,
       "fail": 0,
-      "total": 0,
-      "durationMs": 1035
+      "total": 14,
+      "durationMs": 5920
     },
     {
       "path": "net/mail",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 4,
+      "pass": 15,
       "fail": 0,
-      "total": 4,
-      "durationMs": 2458
+      "total": 15,
+      "durationMs": 580
     },
     {
       "path": "net/netip",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 209,
       "fail": 0,
-      "total": 0,
-      "durationMs": 1355
+      "total": 209,
+      "durationMs": 881
     },
     {
       "path": "net/rpc",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 13,
       "fail": 0,
-      "total": 0,
-      "durationMs": 348
+      "total": 13,
+      "durationMs": 600
     },
     {
       "path": "net/rpc/jsonrpc",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 8,
       "fail": 0,
-      "total": 0,
-      "durationMs": 432
+      "total": 8,
+      "durationMs": 842
     },
     {
       "path": "net/smtp",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 20,
       "fail": 0,
-      "total": 0,
-      "durationMs": 337
+      "total": 20,
+      "durationMs": 637
     },
     {
       "path": "net/textproto",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 26,
       "fail": 0,
-      "total": 0,
-      "durationMs": 347
+      "total": 26,
+      "durationMs": 650
     },
     {
       "path": "net/url",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 28,
+      "pass": 94,
       "fail": 0,
-      "total": 28,
-      "durationMs": 350
+      "total": 94,
+      "durationMs": 848
     },
     {
       "path": "os",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 47,
+      "pass": 50,
       "fail": 0,
-      "total": 47,
-      "durationMs": 6362
+      "total": 50,
+      "durationMs": 6159
     },
     {
       "path": "os/exec",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 15,
+      "pass": 25,
       "fail": 0,
-      "total": 15,
-      "durationMs": 4107
+      "total": 25,
+      "durationMs": 719
     },
     {
       "path": "os/signal",
@@ -2823,17 +2848,17 @@
       "pass": 1,
       "fail": 0,
       "total": 1,
-      "durationMs": 325
+      "durationMs": 449
     },
     {
       "path": "os/user",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 6,
       "fail": 0,
-      "total": 0,
-      "durationMs": 310
+      "total": 6,
+      "durationMs": 613
     },
     {
       "path": "path",
@@ -2843,7 +2868,7 @@
       "pass": 17,
       "fail": 0,
       "total": 17,
-      "durationMs": 266
+      "durationMs": 324
     },
     {
       "path": "path/filepath",
@@ -2853,37 +2878,37 @@
       "pass": 62,
       "fail": 0,
       "total": 62,
-      "durationMs": 443
+      "durationMs": 502
     },
     {
       "path": "reflect",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 17,
+      "pass": 19,
       "fail": 0,
-      "total": 17,
-      "durationMs": 2375
+      "total": 19,
+      "durationMs": 837
     },
     {
       "path": "regexp",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 31,
+      "pass": 75,
       "fail": 0,
-      "total": 31,
-      "durationMs": 206
+      "total": 75,
+      "durationMs": 2435
     },
     {
       "path": "regexp/syntax",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 12,
       "fail": 0,
-      "total": 0,
-      "durationMs": 352
+      "total": 12,
+      "durationMs": 18125
     },
     {
       "path": "runtime",
@@ -2893,7 +2918,7 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 1
+      "durationMs": 9
     },
     {
       "path": "runtime/cgo",
@@ -2903,7 +2928,7 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 1099
+      "durationMs": 333
     },
     {
       "path": "runtime/coverage",
@@ -2913,7 +2938,7 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 638
+      "durationMs": 430
     },
     {
       "path": "runtime/debug",
@@ -2923,7 +2948,7 @@
       "pass": 6,
       "fail": 0,
       "total": 6,
-      "durationMs": 404
+      "durationMs": 575
     },
     {
       "path": "runtime/metrics",
@@ -2933,7 +2958,7 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 473
+      "durationMs": 540
     },
     {
       "path": "runtime/pprof",
@@ -2943,27 +2968,27 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 324
+      "durationMs": 334
     },
     {
       "path": "runtime/trace",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 2,
+      "pass": 3,
       "fail": 0,
-      "total": 2,
-      "durationMs": 2518
+      "total": 3,
+      "durationMs": 665
     },
     {
       "path": "slices",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 41,
+      "pass": 143,
       "fail": 0,
-      "total": 41,
-      "durationMs": 338
+      "total": 143,
+      "durationMs": 7837
     },
     {
       "path": "sort",
@@ -2973,7 +2998,7 @@
       "pass": 60,
       "fail": 0,
       "total": 60,
-      "durationMs": 455
+      "durationMs": 539
     },
     {
       "path": "strconv",
@@ -2983,17 +3008,17 @@
       "pass": 43,
       "fail": 0,
       "total": 43,
-      "durationMs": 1723
+      "durationMs": 2017
     },
     {
       "path": "strings",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 121,
+      "pass": 122,
       "fail": 0,
-      "total": 121,
-      "durationMs": 3317
+      "total": 122,
+      "durationMs": 3676
     },
     {
       "path": "structs",
@@ -3003,17 +3028,17 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 202
+      "durationMs": 377
     },
     {
       "path": "sync",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 25,
+      "pass": 26,
       "fail": 0,
-      "total": 25,
-      "durationMs": 1075
+      "total": 26,
+      "durationMs": 1993
     },
     {
       "path": "sync/atomic",
@@ -3023,47 +3048,47 @@
       "pass": 107,
       "fail": 0,
       "total": 107,
-      "durationMs": 2324
+      "durationMs": 2252
     },
     {
       "path": "testing",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 5,
+      "pass": 7,
       "fail": 0,
-      "total": 5,
-      "durationMs": 614
+      "total": 7,
+      "durationMs": 1152
     },
     {
       "path": "testing/cryptotest",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 10,
       "fail": 0,
-      "total": 0,
-      "durationMs": 347
+      "total": 10,
+      "durationMs": 6774
     },
     {
       "path": "testing/fstest",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 8,
       "fail": 0,
-      "total": 0,
-      "durationMs": 375
+      "total": 8,
+      "durationMs": 600
     },
     {
       "path": "testing/iotest",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 1,
+      "pass": 19,
       "fail": 0,
-      "total": 1,
-      "durationMs": 346
+      "total": 19,
+      "durationMs": 491
     },
     {
       "path": "testing/slogtest",
@@ -3073,27 +3098,27 @@
       "pass": 19,
       "fail": 0,
       "total": 19,
-      "durationMs": 413
+      "durationMs": 452
     },
     {
       "path": "testing/synctest",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 12,
+      "pass": 34,
       "fail": 0,
-      "total": 12,
-      "durationMs": 357
+      "total": 34,
+      "durationMs": 737
     },
     {
       "path": "text/scanner",
       "category": "stdlib",
       "group": "stdlib",
       "tier": "green",
-      "pass": 4,
+      "pass": 22,
       "fail": 0,
-      "total": 4,
-      "durationMs": 319
+      "total": 22,
+      "durationMs": 600
     },
     {
       "path": "text/tabwriter",
@@ -3103,7 +3128,7 @@
       "pass": 6,
       "fail": 0,
       "total": 6,
-      "durationMs": 318
+      "durationMs": 310
     },
     {
       "path": "text/template",
@@ -3113,17 +3138,17 @@
       "pass": 9,
       "fail": 0,
       "total": 9,
-      "durationMs": 476
+      "durationMs": 586
     },
     {
       "path": "text/template/parse",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 53,
       "fail": 0,
-      "total": 0,
-      "durationMs": 452
+      "total": 53,
+      "durationMs": 773
     },
     {
       "path": "time",
@@ -3133,7 +3158,7 @@
       "pass": 36,
       "fail": 0,
       "total": 36,
-      "durationMs": 1150
+      "durationMs": 1180
     },
     {
       "path": "unicode",
@@ -3143,17 +3168,17 @@
       "pass": 42,
       "fail": 0,
       "total": 42,
-      "durationMs": 221
+      "durationMs": 273
     },
     {
       "path": "unicode/utf16",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 8,
       "fail": 0,
-      "total": 0,
-      "durationMs": 562
+      "total": 8,
+      "durationMs": 859
     },
     {
       "path": "unicode/utf8",
@@ -3163,17 +3188,27 @@
       "pass": 30,
       "fail": 0,
       "total": 30,
-      "durationMs": 355
+      "durationMs": 401
     },
     {
       "path": "unique",
       "category": "stdlib",
       "group": "stdlib",
-      "tier": "gray",
-      "pass": 0,
+      "tier": "green",
+      "pass": 8,
       "fail": 0,
-      "total": 0,
-      "durationMs": 393
+      "total": 8,
+      "durationMs": 666
+    },
+    {
+      "path": "uuid",
+      "category": "stdlib",
+      "group": "stdlib",
+      "tier": "green",
+      "pass": 8,
+      "fail": 0,
+      "total": 8,
+      "durationMs": 261
     },
     {
       "path": "weak",
@@ -3183,7 +3218,7 @@
       "pass": 0,
       "fail": 0,
       "total": 0,
-      "durationMs": 2635
+      "durationMs": 475
     }
   ]
 }
