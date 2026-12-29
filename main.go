@@ -226,7 +226,16 @@ func tuneWasmGC() {
 func main() {
 	tuneWasmGC()
 	watchProgressSignal() // Ctrl-C prints execution state; double-press aborts
-	err := dispatch(os.Args[1:])
+	var err error
+	target := testExecTarget(os.Args[0])
+	if exe, err := os.Executable(); err == nil && target == "" {
+		target = testExecTarget(exe) // a test can give it another name in os.Args[0]
+	}
+	if target != "" {
+		err = runTests(target, os.Args[1:], testOptions{exec: true})
+	} else {
+		err = dispatch(os.Args[1:])
+	}
 	// MVM_WORDDROPS telemetry: print before any os.Exit so a failing `mvm test`
 	// still reports its dropped word-shapes (see ADR-022).
 	if r := interp.WordShapeDropReport(); r != "" {

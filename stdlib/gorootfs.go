@@ -1,6 +1,8 @@
 package stdlib
 
 import (
+	"bytes"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -94,3 +96,121 @@ func IsStdlibImport(name string) bool {
 	}
 	return !strings.ContainsRune(first, '.')
 }
+
+// GorootSourceFS returns an fs.FS for testing the standard library package pkg
+// from its source, instead of from its bridge: pkg comes from $GOROOT/src, so
+// that it matches its tests, and every other package that is not bridged comes
+// from fallback (the embedded mirror), and then from $GOROOT/src, which has the
+// internal packages. It returns nil if there is no $GOROOT/src/pkg.
+func GorootSourceFS(pkg string, fallback fs.FS) fs.FS {
+	if GorootSrcDir(pkg) == "" {
+		return nil
+	}
+	registerSourceShims()
+	return &gorootSourceFS{pkg: pkg, goroot: GorootTestFS(), fallback: fallback}
+}
+
+// SourceDependents returns the bridged packages that are also interpreted from
+// source with the package pkg: those with types or state that they share with it.
+func SourceDependents(pkg string) []string {
+	deps := sourceDependents[pkg]
+	if strings.HasPrefix(pkg, "crypto/") {
+		// Those that crypto/internal/fips140 has to recognize as its own.
+		deps = append([]string{"crypto/sha256", "crypto/sha512", "crypto/sha3"}, deps...)
+	}
+	return deps
+}
+
+var sourceDependents = map[string][]string{
+	"crypto/cipher":      {"crypto/aes", "crypto/des"},
+	"crypto/mlkem":       {"crypto/mlkem/mlkemtest"},
+	"crypto/rsa":         {"crypto/x509"},
+	"crypto/tls":         {"crypto/aes", "crypto/cipher", "crypto/des", "crypto/x509"},
+	"database/sql":       {"database/sql/driver"},
+	"go/token":           {"go/ast", "go/parser", "go/scanner"},
+	"testing/cryptotest": {"crypto/ecdsa", "crypto/mlkem", "crypto/rand", "crypto/sha256", "crypto/sha3", "crypto/sha512"},
+}
+
+// sourceless are the packages that only work with the runtime of the program, so
+// that their own tests cannot run from an interpreted copy.
+var sourceless = map[string]bool{
+	"os/signal":        true,
+	"runtime":          true,
+	"runtime/cgo":      true,
+	"runtime/coverage": true,
+	"runtime/debug":    true,
+	"runtime/metrics":  true,
+	"runtime/pprof":    true,
+	"weak":             true,
+}
+
+// SourceTestable reports whether the standard library package pkg can be tested
+// from its source in $GOROOT/src.
+func SourceTestable(pkg string) bool {
+	return IsStdlibImport(pkg) && !sourceless[pkg] && GorootSrcDir(pkg) != ""
+}
+
+// SourceFirst reports whether the standard library package pkg is tested from its
+// source even if some of its tests can run with its bridge, as most cannot.
+func SourceFirst(pkg string) bool {
+	switch pkg {
+	case "crypto/cipher", "crypto/mlkem", "crypto/rsa", "crypto/x509":
+		return SourceTestable(pkg)
+	}
+	return IsGenericOnly(pkg) && SourceTestable(pkg)
+}
+
+type gorootSourceFS struct {
+	pkg              string
+	goroot, fallback fs.FS
+}
+
+func (g *gorootSourceFS) Open(name string) (fs.File, error) {
+	if !IsStdlibImport(name) {
+		return g.goroot.Open("vendor/" + name)
+	}
+	if name != g.pkg && !strings.HasPrefix(name, g.pkg+"/") {
+		if f, err := g.fallback.Open(name); err == nil {
+			return f, nil
+		}
+	}
+	f, err := g.goroot.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	return patchSource(name, f)
+}
+
+// patchSource returns f with its changes in sourcePatches, if it has any.
+func patchSource(name string, f fs.File) (fs.File, error) {
+	p, ok := sourcePatches[name]
+	if !ok {
+		return f, nil
+	}
+	defer func() { _ = f.Close() }()
+	b, err := io.ReadAll(f)
+	if err != nil {
+		return nil, err
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	b = []byte(strings.NewReplacer(p...).Replace(string(b)))
+	return &patchedFile{Reader: bytes.NewReader(b), info: patchedInfo{fi, int64(len(b))}}, nil
+}
+
+type patchedFile struct {
+	*bytes.Reader
+	info patchedInfo
+}
+
+func (f *patchedFile) Stat() (fs.FileInfo, error) { return f.info, nil }
+func (f *patchedFile) Close() error               { return nil }
+
+type patchedInfo struct {
+	fs.FileInfo
+	size int64
+}
+
+func (i patchedInfo) Size() int64 { return i.size }

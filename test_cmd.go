@@ -20,6 +20,7 @@ import (
 	"github.com/cogentcore/mvm/lang/golang"
 	"github.com/cogentcore/mvm/modfs"
 	"github.com/cogentcore/mvm/stdlib"
+	"github.com/cogentcore/mvm/stdlib/stdmod"
 	"github.com/cogentcore/mvm/vm"
 )
 
@@ -30,9 +31,15 @@ func withPanicDiag(f func(*testing.T)) func(*testing.T) {
 	return func(t *testing.T) {
 		defer func() {
 			if r := recover(); r != nil {
+				var xe *interp.ExitError
+				if err, ok := r.(error); ok && errors.As(err, &xe) {
+					removeTestExec()
+					os.Exit(xe.Code)
+				}
 				if diag, ok := vm.FormatPanic(r); ok {
 					fmt.Fprintln(os.Stderr, diag)
 				}
+				removeTestExec()
 				panic(r) // let testing record the failure and abort
 			}
 		}()
@@ -191,13 +198,38 @@ func testCmd(arg []string) error {
 		testFlags = append([]string{"-timeout=" + defaultTestTimeout}, testFlags...)
 	}
 
-	os.Args = append([]string{"mvm-test"}, rewriteTestFlags(testFlags)...)
+	return runTests(target, rewriteTestFlags(testFlags), testOptions{trace: trace, stat: stat})
+}
+
+// testOptions are options of runTests.
+type testOptions struct {
+	trace traceFlag
+	stat  bool
+	exec  bool // started by a test, as its test binary (see makeTestExec)
+}
+
+// runTests runs the tests of target, with the given arguments of a test binary.
+func runTests(target string, args []string, opts testOptions) error {
+	trace, stat := opts.trace, opts.stat
+	execTarget := target
+	if absDir, err := filepath.Abs(target); err == nil {
+		if fi, err := os.Stat(absDir); err == nil && fi.IsDir() {
+			execTarget = absDir
+		}
+	}
+	quietNotes = opts.exec
+	arg0 := makeTestExec(execTarget)
+	if opts.exec {
+		arg0 = os.Args[0] // may be a name that the test gave it
+	}
+	os.Args = append([]string{arg0}, args...)
+	defer func() { removeTestExec() }()
 
 	// Try target as a local directory first; fall back to import-path
 	// resolution (modfs / stdlibfs / pkgfs) on miss.
 	if absDir, aerr := filepath.Abs(target); aerr == nil {
 		if _, rerr := os.ReadDir(absDir); rerr == nil {
-			i, mfs := newTestInterp(trace)
+			i, mfs := newTestInterp(trace, "")
 			goMod := findGoModDir(absDir)
 			i.PanicNilCompat = panicNilCompat(goMod)
 			applyModuleGodebug(goMod)
@@ -230,8 +262,39 @@ func testCmd(arg []string) error {
 	skip := map[string]bool{}
 	extSkip := map[string]bool{} // external-unit sources, keyed by qualified Name
 	pkgDir := ""                 // materialized module subtree; cwd while loading AND running
+	source := ""                 // the target, if it is tested from its source
+	// useSource restarts with the source of a standard library package, if it is
+	// there and was not tried yet.
+	useSource := func() bool {
+		if source != "" || !stdlib.SourceTestable(target) {
+			return false
+		}
+		source = target
+		clear(skip)
+		clear(extSkip)
+		skipNotes = nil
+		return true
+	}
+	if stdlib.SourceFirst(target) {
+		useSource()
+	}
+	defer flushSkipNotes()
 	for {
-		i, mfs := newTestInterp(trace)
+		if source != "" && pkgDir == "" {
+			dir := stdlib.GorootSrcDir(source)
+			prev, err := os.Getwd()
+			if err != nil {
+				return err
+			}
+			if !opts.exec { // else the test has set the directory
+				if err := os.Chdir(dir); err != nil {
+					return err
+				}
+				defer func() { _ = os.Chdir(prev) }()
+			}
+			pkgDir = dir
+		}
+		i, mfs := newTestInterp(trace, source)
 		if mfs != nil {
 			goMod := findGoModFS(mfs, target)
 			i.PanicNilCompat = panicNilCompat(goMod)
@@ -239,7 +302,7 @@ func testCmd(arg []string) error {
 			// Materialize and chdir BEFORE Eval: top-level var inits in
 			// _test.go files may read testdata-relative paths at load time,
 			// not run time, so cwd must already be the package dir.
-			if pkgDir == "" {
+			if pkgDir == "" && !opts.exec {
 				dir, cleanup, merr := materializePkgDir(mfs, target)
 				if merr != nil {
 					return merr
@@ -261,13 +324,21 @@ func testCmd(arg []string) error {
 		flushStats := setupStats(i, mfs, stat)
 		i.SetIncludeTests(true)
 		i.SetTestSkipFiles(skip)
+		i.SetTestSkipNote(func(msg string) { skipNotes = append(skipNotes, msg) })
 		if _, err := i.Eval(target, ""); err != nil {
 			if f := failingTestFile(err, target); f != "" && !skip[f] {
 				skip[f] = true
 				noteSkippedTestFile(target, f, err)
 				continue
 			}
+			if useSource() {
+				continue
+			}
 			flushStats()
+			if source != "" {
+				fmt.Fprintf(os.Stderr, "mvm test: %s: tests not loaded (%v)\n", target, err)
+				return nil
+			}
 			// Error not in a droppable _test.go file. If the source still loads
 			// without tests, only the tests can't run: report "no tests" instead
 			// of failing hard.
@@ -289,6 +360,12 @@ func testCmd(arg []string) error {
 			extSkip[f] = true
 			continue
 		}
+		// The bridge of a standard library package cannot run the tests in the
+		// package itself, so if it has no others, load the package from source.
+		if len(i.FuncNames("Test")) == 0 && useSource() {
+			continue
+		}
+		flushSkipNotes()
 		if mfs != nil {
 			mfs.CloseIdleConnections() // drain proxy goroutines before leak-checking tests
 		}
@@ -308,7 +385,10 @@ func testCmd(arg []string) error {
 	}
 }
 
-func newTestInterp(trace traceFlag) (*interp.Interp, *modfs.FS) {
+// newTestInterp returns an interpreter to run tests with. If source is not
+// empty, it is a package of the standard library that is interpreted from its
+// source in GOROOT, instead of using its bridge.
+func newTestInterp(trace traceFlag, source string) (*interp.Interp, *modfs.FS) {
 	// A fresh interp re-runs every _test.go flag var init from scratch, but the
 	// native flag.CommandLine is process-global. Wipe it so a flag registered on
 	// a prior load attempt (e.g. one a sibling file's panicking init forced a
@@ -328,6 +408,25 @@ func newTestInterp(trace traceFlag) (*interp.Interp, *modfs.FS) {
 			vals[pkg] = syms
 		}
 	}
+	if t := vals["testing"]; t != nil {
+		t = maps.Clone(t)
+		t["Testing"] = reflect.ValueOf(func() bool { return true })
+		vals["testing"] = t
+	}
+	if o := vals["os"]; o != nil && testExec != "" {
+		// Tests can run it as their test binary (see makeTestExec).
+		o = maps.Clone(o)
+		o["Executable"] = reflect.ValueOf(func() (string, error) { return testExec, nil })
+		vals["os"] = o
+	}
+	if t := vals["testing/cryptotest"]; t != nil {
+		// It panics if testing.Testing is false, as it is for the native package.
+		t = maps.Clone(t)
+		t["SetGlobalRandom"] = reflect.ValueOf(func(tb *testing.T, _ uint64) {
+			tb.Skip("mvm test: cryptotest.SetGlobalRandom only works in a native test binary")
+		})
+		vals["testing/cryptotest"] = t
+	}
 	i.ImportPackageValues(vals)
 	i.ImportPackageConsts(stdlib.ConstValues)
 	applyInterpOverrides(i)
@@ -336,6 +435,15 @@ func newTestInterp(trace traceFlag) (*interp.Interp, *modfs.FS) {
 	// against the existing reflect bridge. Kept off the shared wireFS so
 	// `mvm run`/REPL never resolve GOROOT. nil host -> "no test sources".
 	i.SetTestSourceFS(stdlib.GorootTestFS())
+	if source != "" {
+		i.SkipBridges(source, "internal/abi")
+		i.SkipBridges(stdlib.SourceDependents(source)...)
+		// The standard library itself has the tag gc. With osusergo, os/user
+		// does not call the C library.
+		i.AddBuildTags("gc", "math_big_pure_go", "osusergo")
+		resetNative()
+		i.SetStdlibFS(stdlib.GorootSourceFS(source, stdmod.DefaultFS()))
+	}
 	i.AutoImportPackages()
 	if trace.line {
 		i.SetTracing(true)
@@ -347,8 +455,18 @@ func newTestInterp(trace traceFlag) (*interp.Interp, *modfs.FS) {
 	return i, mfs
 }
 
+// resetNative removes the handlers that the native expvar and net/http/pprof
+// packages have registered, so that those of their interpreted copies do not
+// conflict with them.
+func resetNative() {
+	v := stdlib.Values["net/http"]
+	if mux, newMux := v["DefaultServeMux"], v["NewServeMux"]; mux.IsValid() && newMux.IsValid() {
+		mux.Elem().Set(newMux.Call(nil)[0])
+	}
+}
+
 func sourceLoadsWithoutTests(trace traceFlag, target string) (*interp.Interp, bool) {
-	src, _ := newTestInterp(trace)
+	src, _ := newTestInterp(trace, "")
 	src.SetIncludeTests(false)
 	if _, err := src.Eval(target, ""); err != nil {
 		return nil, false
@@ -405,12 +523,27 @@ func resetCommandLineFlags() {
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
 }
 
+// skipNotes are the messages about skipped test files. They are held back until
+// the tests run, as the files may load in another way (see useSource in testCmd).
+var skipNotes []string
+
+// quietNotes is whether to leave out the messages, as a test reads the output.
+var quietNotes bool
+
 func noteSkippedTestFile(target, name string, err error) {
-	if strings.Contains(name, "/") { // already a qualified external-test path
-		fmt.Fprintf(os.Stderr, "mvm test: skipping %s (%v)\n", name, err)
-		return
+	if !strings.Contains(name, "/") { // else a qualified external-test path
+		name = target + "/" + name
 	}
-	fmt.Fprintf(os.Stderr, "mvm test: skipping %s/%s (%v)\n", target, name, err)
+	skipNotes = append(skipNotes, fmt.Sprintf("mvm test: skipping %s (%v)\n", name, err))
+}
+
+func flushSkipNotes() {
+	for _, n := range skipNotes {
+		if !quietNotes {
+			fmt.Fprint(os.Stderr, n)
+		}
+	}
+	skipNotes = nil
 }
 
 func externalFailingFile(err error, files []goparser.PackageSource) string {
@@ -463,6 +596,9 @@ func failingTestFile(err error, target string) string {
 // pkgPath identifies the bridged-stdlib import path so the driver can apply
 // the stdlib.Incompat skiplist; pass "" for local-dir runs.
 func runTestsInDir(i *interp.Interp, dir, pkgPath string, flushStats func()) error {
+	if quietNotes { // the test has set the directory
+		return runTestDriver(i, pkgPath, flushStats)
+	}
 	prev, err := os.Getwd()
 	if err != nil {
 		return err
@@ -664,6 +800,7 @@ func compileTestFilters(args []string) (run, skip *regexp.Regexp) {
 // name. Benchmarks run only when -bench is given; testing filters them by that
 // flag, so the full Benchmark* list is passed unfiltered. See ADR-019.
 func runTestDriver(i *interp.Interp, pkgPath string, flushStats func()) error {
+	restoreTestEnv()
 	allTests := i.FuncNames("Test")
 	hasTestMain := slices.Contains(allTests, "TestMain")
 	testNames := excludeTestMain(filterTopLevelTests(allTests, os.Args[1:]))
@@ -680,7 +817,9 @@ func runTestDriver(i *interp.Interp, pkgPath string, flushStats func()) error {
 		pats := make([]string, len(subs))
 		for n, s := range subs {
 			pats[n] = subtestSkipPattern(s.Name)
-			fmt.Fprintf(os.Stderr, "--- SKIP: %s (mvm: %s)\n", s.Name, s.Reason)
+			if !quietNotes {
+				fmt.Fprintf(os.Stderr, "--- SKIP: %s (mvm: %s)\n", s.Name, s.Reason)
+			}
 		}
 		os.Args = mergeTestSkip(os.Args, strings.Join(pats, "|"))
 	}

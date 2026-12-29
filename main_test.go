@@ -121,7 +121,7 @@ func TestNewTestInterpResetsFlags(t *testing.T) {
 	flag.CommandLine = flag.NewFlagSet("prev", flag.ContinueOnError)
 	flag.Bool("inner", false, "leftover from a prior load attempt")
 
-	newTestInterp(traceFlag{}) // must wipe flag.CommandLine
+	newTestInterp(traceFlag{}, "") // must wipe flag.CommandLine
 
 	if flag.Lookup("inner") != nil {
 		t.Fatal("newTestInterp left a stale flag registered; retry would flag-redefine-panic")
@@ -145,7 +145,7 @@ func TestNewTestInterpOverlaySkipsUnbridged(t *testing.T) {
 		}
 	}()
 
-	i, _ := newTestInterp(traceFlag{})
+	i, _ := newTestInterp(traceFlag{}, "")
 	src := `package main
 import "fmt"
 func main() {
@@ -439,6 +439,97 @@ func TestBoom(t *testing.T) {
 	if !strings.Contains(out, "x_test.go:") {
 		t.Errorf("subtest panic diagnostic missing source location:\n%s", out)
 	}
+}
+
+// runMvmTestSrc runs the tests of src, which have to pass.
+func runMvmTestSrc(t *testing.T, src string) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("skipping integration test in -short")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "x_test.go"), []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if exit, out := runMvmTest(t, buildMvm(t), dir); exit != 0 {
+		t.Errorf("exit = %d, want 0:\n%s", exit, out)
+	}
+}
+
+// The defers of interpreted funcs run when a native call ends the goroutine with
+// runtime.Goexit, as t.Skip and t.FailNow do.
+func TestGoexitDefers(t *testing.T) {
+	runMvmTestSrc(t, `package x
+
+import "testing"
+
+var state []int
+
+func helper(t *testing.T) {
+	defer func() { state = append(state, 2) }()
+	t.Skip("x")
+}
+
+func TestA(t *testing.T) {
+	saved := state
+	state = []int{1}
+	defer func() {
+		if len(state) != 2 {
+			panic("the defer of helper did not run")
+		}
+		state = saved
+	}()
+	helper(t)
+}
+
+func TestB(t *testing.T) {
+	if state != nil {
+		t.Error("not restored", state)
+	}
+}
+`)
+}
+
+// A test can run its test binary again, also with another name in os.Args[0].
+func TestTestExec(t *testing.T) {
+	runMvmTestSrc(t, `package x
+
+import (
+	"os"
+	"os/exec"
+	"runtime"
+	"testing"
+)
+
+func TestChild(t *testing.T) {
+	want := os.Getenv("X_CHILD")
+	if want == "" {
+		t.Skip("only run by TestExec")
+	}
+	if want != "same" && os.Args[0] != want {
+		t.Fatal(os.Args[0])
+	}
+	os.Exit(23)
+}
+
+func TestExec(t *testing.T) {
+	names := []string{"same"}
+	if runtime.GOOS == "darwin" { // others resolve the link
+		names = append(names, "other-name")
+	}
+	for _, name := range names {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestChild$")
+		if name != "same" {
+			cmd.Args[0] = name
+		}
+		cmd.Env = append(os.Environ(), "X_CHILD="+name)
+		out, err := cmd.CombinedOutput()
+		if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 23 {
+			t.Errorf("%s: %v\n%s", name, err, out)
+		}
+	}
+}
+`)
 }
 
 func TestRunEvalEcho(t *testing.T) {

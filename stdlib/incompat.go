@@ -5,6 +5,13 @@ import (
 	"strings"
 )
 
+// Reasons that many of the tests in Incompat have.
+const (
+	freed   = "waits until the garbage collector frees values, which the interpreter keeps reachable"
+	allocs  = "testing.AllocsPerRun observes mvm interpreter allocations; native expects fewer"
+	tooLong = "too long under the interpreter"
+)
+
 // Incompat lists per-package tests that mvm cannot pass for reasons rooted in
 // the bridge/interpreter design rather than a fixable bug in mvm's compiler.
 // `mvm test` rewrites their entry to a t.Skip(reason) shim so they show as
@@ -17,9 +24,6 @@ import (
 //
 // Drop the entry the moment the underlying limitation is fixed.
 var Incompat = map[string]map[string]string{
-	"crypto": {
-		"TestSignMessage": "interpreted type can't satisfy native crypto.Signer via reflect.Call (synth attaches only fixed method shapes)",
-	},
 	"log/slog": {
 		"Example_wrapping":              "runtime.Caller through the reflect.Call adapter masks the user source line (reports .:0)",
 		"ExampleSetLogLoggerLevel_slog": "interpreted log and native-bridged slog hold separate default-logger state, so log.Print doesn't route through slog.SetDefault",
@@ -34,7 +38,6 @@ var Incompat = map[string]map[string]string{
 	},
 	"io": {
 		"TestPipeAllocations":                    "testing.AllocsPerRun: interpreter call/marshal allocates more than native Pipe()'s 4",
-		"TestMultiWriter":                        "sink is an anonymous struct{ io.Writer; fmt.Stringer } embedding interfaces; reflect.StructOf rejects methods of embedded interfaces (same limit as io/fs struct{FS})",
 		"TestMultiWriter_WriteStringSingleAlloc": "testing.AllocsPerRun: interpreted WriteString marshalling allocates more than the native expectation of 1",
 		"TestMultiWriter_StringCheckCall":        "checks io.WriteString reaches an inner writer's WriteString; when io is bridged (native) the interpreted writer crosses as a fixed io.Writer shape, so the StringWriter assertion misses WriteString (passes when io is interpreted, i.e. on wasm)",
 		"TestMultiWriterSingleChainFlatten":      "measures native call-stack depth via runtime.Callers to check multiWriter flattening; under mvm Callers sees the interpreter's marshalling frames, not the interpreted Write nesting",
@@ -44,15 +47,114 @@ var Incompat = map[string]map[string]string{
 	"reflect": {
 		"TestFields": "reflect.StructOf cannot build a struct embedding an unexported-named type (anonymous+PkgPath is rejected); VisibleFields misses its promoted fields",
 	},
-	"io/fs": {
-		"TestReadDirPath":  "reflect.StructOf cannot build struct{FS} (promoted methods of embedded interfaces); mvm types the anon struct at runtime",
-		"TestReadFilePath": "reflect.StructOf cannot build struct{FS} (promoted methods of embedded interfaces); mvm types the anon struct at runtime",
+	"net/rpc/jsonrpc": {
+		"TestBuiltinTypes": "native reflect.Method.Func of an interpreted method with a value receiver: the stub takes the receiver as a pointer",
+	},
+	"crypto/cipher": {
+		"TestCBCExtraMethods":                   "native reflection of an interpreted interface type has no methods",
+		"TestCTRExtraMethods":                   "native reflection of an interpreted interface type has no methods",
+		"TestGCMExtraMethods":                   "native reflection of an interpreted interface type has no methods",
+		"TestCTR_AES_multiblock_XORKeyStreamAt": tooLong,
+		"TestGCMAEAD":                           tooLong,
+		"TestGCMAsm":                            tooLong,
+	},
+	"crypto/ed25519": {
+		"TestAllocations": allocs,
+	},
+	"crypto/hpke": {
+		"TestVectors": tooLong,
+	},
+	"crypto/mldsa": {
+		"TestAccumulated": tooLong,
+		"TestAllocations": allocs,
+	},
+	"crypto/rsa": {
+		"TestAllocations":          allocs,
+		"TestEncryptDecryptOAEP":   tooLong,
+		"TestKeyGenerationVectors": tooLong,
+		"TestNotPrecomputed":       tooLong,
+	},
+	"crypto/sha3": {
+		"TestAllocations":       allocs,
+		"TestCSHAKEAccumulated": tooLong,
+	},
+	"crypto/sha512": {
+		"TestAllocations": allocs,
+	},
+	"crypto/fips140": {
+		"TestImmutableGODEBUG": "changes GODEBUG in the program, of which internal/godebug only has a copy here",
+	},
+	"hash/maphash": {
+		"TestComparableAllocations": allocs,
+	},
+	"iter": {
+		"TestPull":        "counts goroutines: a coroutine is one here",
+		"TestPull2":       "counts goroutines: a coroutine is one here",
+		"TestPull2Goexit": "runtime.Goexit in a coroutine only ends its own goroutine here",
+		"TestPullGoexit":  "runtime.Goexit in a coroutine only ends its own goroutine here",
+	},
+	"unique": {
+		"TestCanonMap":           freed,
+		"TestCanonMapBadHash":    freed,
+		"TestCanonMapTruncHash":  freed,
+		"TestHandle":             freed,
+		"TestMakeClonesStrings":  freed,
+		"TestHandleUnsafeString": freed,
+		"TestNestedHandle":       freed,
+		"TestMakeAllocs":         allocs,
+	},
+	"crypto/md5": {
+		"TestAllocations": allocs,
+	},
+	"crypto/sha1": {
+		"TestAllocations": allocs,
+	},
+	"crypto/sha256": {
+		"TestAllocations":               allocs,
+		"TestAllocatonsWithTypeAsserts": allocs,
+	},
+	"log": {
+		"TestDiscard": allocs,
+	},
+	"mime": {
+		"TestLookupMallocs": allocs,
+	},
+	"slices": {
+		"TestInsert": allocs,
+		"TestGrow":   allocs,
+		"TestConcat": allocs,
+	},
+	"encoding/json": {
+		"TestOmitZero":       "native reflection of an interpreted interface type has no methods",
+		"TestNilMarshal/#08": "native reflection of an interpreted interface type has no methods",
+		"TestNilMarshal/#11": "native reflection of an interpreted interface type has no methods",
+	},
+	"net/http/cgi": {
+		"TestCopyError": "looks for the interpreted handler in the native stacks of all goroutines",
+	},
+	"net/netip": {
+		"TestNoAllocs":          allocs,
+		"TestParsePrefixAllocs": allocs,
+		"TestAddrStringAllocs":  allocs,
+	},
+	"net/textproto": {
+		"TestCommonHeaders": allocs,
+	},
+	"unicode/utf16": {
+		"TestAllocationsDecode": allocs,
+	},
+	"crypto/x509": {
+		"TestIssue51759":             "calls the Security framework of macOS with a system call that only the runtime can make",
+		"TestPlatformVerifier":       "calls the Security framework of macOS with a system call that only the runtime can make",
+		"TestPlatformVerifierLegacy": "calls the Security framework of macOS with a system call that only the runtime can make",
+	},
+	"crypto/tls": {
+		"TestWeakCertCache": freed,
 	},
 	"flag": {
 		"TestDefineAfterSet": "runtime.Caller through reflect.Call adapter masks the user call site",
 	},
 	"sync": {
-		"TestIssue76126":             "re-execs os.Args[0] with -test.run to observe a child crash; under mvm that is the mvm binary, not a test binary, so the child never panics",
 		"TestOnceFunc":               "testing.AllocsPerRun observes mvm interpreter allocations; native expects 0 per call (escape-analysis assertion)",
 		"TestOnceValue":              "testing.AllocsPerRun observes mvm interpreter allocations; native expects 0 per call (escape-analysis assertion)",
 		"TestOnceValues":             "testing.AllocsPerRun observes mvm interpreter allocations; native expects 0 per call (escape-analysis assertion)",
@@ -73,7 +175,9 @@ var Incompat = map[string]map[string]string{
 		"TestCVE202224675": "too long when interpreted",
 	},
 	"encoding/asn1": {
-		"TestParsingMemoryConsumption": "measures runtime.MemStats.TotalAlloc around an interpreted Unmarshal of a 10MB DER bomb; parseSequenceOf's count loop boxes ~200K iterations so TotalAlloc exceeds the native <20MB bound, though Unmarshal still returns the expected SyntaxError",
+		"TestUnmarshalNestingLimitSlice":  tooLong,
+		"TestUnmarshalNestingLimitStruct": tooLong,
+		"TestParsingMemoryConsumption":    "measures runtime.MemStats.TotalAlloc around an interpreted Unmarshal of a 10MB DER bomb; parseSequenceOf's count loop boxes ~200K iterations so TotalAlloc exceeds the native <20MB bound, though Unmarshal still returns the expected SyntaxError",
 	},
 	"index/suffixarray": {
 		"TestNew32": "too long when interpreted",
@@ -154,8 +258,6 @@ var Incompat = map[string]map[string]string{
 		"TestDiff/Transformer/CyclicComplex": "cmp's recursive-transformer guard fires only after 65536 path steps; interpreted transforms exhaust memory first",
 		// Anon struct embedding a method-bearing interface: reflect.StructOf
 		// cannot generate promotion wrappers (same limit as io/fs struct{FS}).
-		"TestDiff/Comparer/StringerEqual":   "reflect.StructOf does not support methods of embedded interfaces (anon struct{fmt.Stringer} literal)",
-		"TestDiff/Comparer/StringerInequal": "reflect.StructOf does not support methods of embedded interfaces (anon struct{fmt.Stringer} literal)",
 	},
 
 	"github.com/google/btree": {
@@ -460,8 +562,17 @@ func SubtestSkips(pkgPath string) []SubtestSkip {
 // caller set it): their stress tests loop 1e5-1e8 times -- minutes under the
 // interpreter. Only list pkgs whose tests scale down under -short, not skip.
 var ShortByDefault = map[string]bool{
-	"sync/atomic":   true,
-	"crypto/subtle": true,
+	"archive/zip":    true,
+	"compress/flate": true,
+	"sync/atomic":    true,
+	"crypto/subtle":  true,
+	"crypto/mldsa":   true,
+	"crypto/mlkem":   true,
+	"crypto/rsa":     true,
+	"crypto/sha3":    true,
+	"hash/maphash":   true,
+	"math/rand/v2":   true,
+	"regexp":         true,
 	// ~55s otherwise (a stress loop honoring testing.Short); -short keeps 126
 	// tests and runs sub-second, so the compat run no longer flakes to timeout.
 	"github.com/gofrs/uuid": true,

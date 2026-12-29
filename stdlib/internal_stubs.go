@@ -1,11 +1,14 @@
 package stdlib
 
 import (
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"unsafe"
@@ -23,20 +26,37 @@ import (
 // being *on* simply don't exercise their sanitizer-only path, which is
 // the correct behavior for an interpreter that has no sanitizer.
 func init() {
-	Values["internal/asan"] = map[string]reflect.Value{
-		"Enabled": reflect.ValueOf(false),
+	noSize := reflect.ValueOf(func(unsafe.Pointer, uintptr) {})
+	for _, pkg := range []string{"internal/asan", "internal/msan"} {
+		Values[pkg] = map[string]reflect.Value{
+			"Enabled": reflect.ValueOf(false),
+			"Read":    noSize,
+			"Write":   noSize,
+		}
 	}
-	Values["internal/msan"] = map[string]reflect.Value{
-		"Enabled": reflect.ValueOf(false),
-	}
+	noAddr := reflect.ValueOf(func(unsafe.Pointer) {})
+	noRange := reflect.ValueOf(func(unsafe.Pointer, int) {})
 	Values["internal/race"] = map[string]reflect.Value{
-		"Enabled": reflect.ValueOf(false),
-		"Errors":  reflect.ValueOf(func() int { return 0 }),
+		"ReadPC":        reflect.ValueOf(func(unsafe.Pointer, uintptr, uintptr) {}),
+		"WritePC":       reflect.ValueOf(func(unsafe.Pointer, uintptr, uintptr) {}),
+		"ReadObjectPC":  reflect.ValueOf(func(any, unsafe.Pointer, uintptr, uintptr) {}),
+		"WriteObjectPC": reflect.ValueOf(func(any, unsafe.Pointer, uintptr, uintptr) {}),
+		"Enabled":       reflect.ValueOf(false),
+		"Errors":        reflect.ValueOf(func() int { return 0 }),
+		"Disable":       reflect.ValueOf(func() {}),
+		"Enable":        reflect.ValueOf(func() {}),
+		"Acquire":       noAddr,
+		"Release":       noAddr,
+		"ReleaseMerge":  noAddr,
+		"Read":          noAddr,
+		"Write":         noAddr,
+		"ReadRange":     noRange,
+		"WriteRange":    noRange,
 	}
 	// internal/goversion.Version: in-development Go 1.x minor, read by go/types
 	// api_test.go. Tracks GOROOT.
 	Values["internal/goversion"] = map[string]reflect.Value{
-		"Version": reflect.ValueOf(26),
+		"Version": reflect.ValueOf(goMinor()),
 	}
 	Values["internal/sysinfo"] = map[string]reflect.Value{
 		"CPUName": reflect.ValueOf(func() string { return "" }),
@@ -73,17 +93,46 @@ func init() {
 			}
 		}),
 		"MustHaveSource": reflect.ValueOf(func(testing.TB) {}),
-		"HasSymlink":     reflect.ValueOf(func() bool { ok, _ := hasSymlink(); return ok }),
+		"MustHaveExecPath": reflect.ValueOf(func(tb testing.TB, path string) {
+			if _, err := exec.LookPath(path); err != nil {
+				tb.Skipf("mvm test: cannot run %s: %v", path, err)
+			}
+		}),
+		"HasCGO": reflect.ValueOf(func() bool { return false }),
+		"MustHaveCGO": reflect.ValueOf(func(tb testing.TB) {
+			tb.Skip("mvm test: no cgo")
+		}),
+		"HasExternalNetwork": reflect.ValueOf(func() bool { return false }),
+		"MustHaveExternalNetwork": reflect.ValueOf(func(tb testing.TB) {
+			tb.Skip("mvm test: needs a network connection")
+		}),
+		"HasParallelism":      reflect.ValueOf(func() bool { return true }),
+		"MustHaveParallelism": reflect.ValueOf(func(testing.TB) {}),
+		"CPUIsSlow":           reflect.ValueOf(func() bool { return true }),
+		"CPUProfilingBroken":  reflect.ValueOf(func() bool { return true }),
+		"SkipFlakyNet":        reflect.ValueOf(func(testing.TB) {}),
+		"ParallelOn64Bit":     reflect.ValueOf(func(t *testing.T) { t.Parallel() }),
+		"SyscallIsNotSupported": reflect.ValueOf(func(err error) bool {
+			return errors.Is(err, errors.ErrUnsupported) || errors.Is(err, os.ErrPermission)
+		}),
+		"CommandContext": reflect.ValueOf(func(_ testing.TB, ctx context.Context, name string, args ...string) *exec.Cmd {
+			return exec.CommandContext(ctx, name, args...)
+		}),
+		"SetGODEBUG": reflect.ValueOf(func(tb testing.TB, v string) {
+			tb.Setenv("GODEBUG", os.Getenv("GODEBUG")+","+v)
+		}),
+		"HasSymlink": reflect.ValueOf(func() bool { ok, _ := hasSymlink(); return ok }),
 		"MustHaveSymlink": reflect.ValueOf(func(tb testing.TB) {
 			if ok, reason := hasSymlink(); !ok {
 				tb.Skip("mvm test: cannot make symlinks: " + reason)
 			}
 		}),
-		// Tests using Executable() re-exec the test binary, which mvm can't
-		// reproduce; skip them rather than fail with a bogus exec target.
+		// mvm test sets it to a path that runs the same tests, if it can.
 		"Executable": reflect.ValueOf(func(tb testing.TB) string {
-			tb.Skip("mvm test: testenv.Executable unsupported (no re-exec)")
-			return ""
+			if !filepath.IsAbs(os.Args[0]) {
+				tb.Skip("mvm test: no test binary to run again")
+			}
+			return os.Args[0]
 		}),
 		"CleanCmdEnv": reflect.ValueOf(func(cmd *exec.Cmd) *exec.Cmd { return cmd }),
 		"Command": reflect.ValueOf(func(_ testing.TB, name string, args ...string) *exec.Cmd {
@@ -97,6 +146,19 @@ func init() {
 	}
 	// internal/bytealg is interpreted from the mirror (pure-Go overlay), not
 	// bridged: bytes/strings need its generic helpers that can't be reflect-bound.
+}
+
+// goMinor returns the minor version of the Go release that built mvm.
+func goMinor() int {
+	_, v, _ := strings.Cut(runtime.Version(), "go1.")
+	n := 0
+	for _, c := range v {
+		if c < '0' || c > '9' {
+			break
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
 
 // Distinct func identity from reflect.ValueOf so reflectlite.ValueOf alone can be
