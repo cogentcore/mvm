@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `mvm` starts in 9 ms instead of 97 ms, with half of the memory: the embedded
+  sources of the standard library are decompressed when they are first read.
 - Loops and calls are faster, by 15% for the sieve and 11% for the recursive
   fib of the benchmarks: the check for an interrupt (Ctrl-C) no longer slows the
   code around it, setting an element of a `[]bool` is in the main loop of the VM

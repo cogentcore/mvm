@@ -113,8 +113,30 @@ func (c *countingReader) Read(p []byte) (int, error) {
 
 // module is a loaded module with files indexed by relative path.
 type module struct {
-	files      map[string][]byte        // path within module -> file bytes
+	files      map[string]*zipFile      // path within module -> file
 	dirEntries map[string][]fs.DirEntry // dir path within module -> entries (sorted)
+}
+
+// zipFile is a file of a module, which is only decompressed when it is first
+// read: most programs read few or none of the files of the std module.
+type zipFile struct {
+	*zip.File
+	once sync.Once
+	data []byte
+	err  error
+}
+
+func (z *zipFile) read() ([]byte, error) {
+	z.once.Do(func() {
+		rc, err := z.Open()
+		if err != nil {
+			z.err = err
+			return
+		}
+		defer func() { _ = rc.Close() }()
+		z.data, z.err = io.ReadAll(rc)
+	})
+	return z.data, z.err
 }
 
 // New returns an FS configured from opts.
@@ -179,7 +201,11 @@ func (f *FS) Open(name string) (fs.File, error) {
 	if err != nil {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: err}
 	}
-	if data, ok := mod.files[sub]; ok {
+	if zf, ok := mod.files[sub]; ok {
+		data, err := zf.read()
+		if err != nil {
+			return nil, &fs.PathError{Op: "open", Path: name, Err: err}
+		}
 		return &file{
 			Reader: bytes.NewReader(data),
 			info:   &fileInfo{name: path.Base(sub), size: int64(len(data))},
@@ -597,7 +623,7 @@ func newModule(modPath, version string, zipBytes []byte) (*module, error) {
 		return nil, fmt.Errorf("modfs: zip %s@%s: %w", modPath, version, err)
 	}
 	prefix := modPath + "@" + version + "/"
-	files := map[string][]byte{}
+	files := map[string]*zipFile{}
 	// dir -> name -> isDir; later turned into sorted dirEntries.
 	children := map[string]map[string]bool{"": {}}
 
@@ -609,16 +635,7 @@ func newModule(modPath, version string, zipBytes []byte) (*module, error) {
 		if rel == "" || strings.HasSuffix(rel, "/") {
 			continue
 		}
-		rc, err := zf.Open()
-		if err != nil {
-			return nil, err
-		}
-		data, err := io.ReadAll(rc)
-		_ = rc.Close()
-		if err != nil {
-			return nil, err
-		}
-		files[rel] = data
+		files[rel] = &zipFile{File: zf}
 
 		// Walk parents and record (parent, child, isDir) tuples.
 		cur := rel
@@ -659,7 +676,7 @@ func newModule(modPath, version string, zipBytes []byte) (*module, error) {
 			}
 			var size int64
 			if !isDir {
-				size = int64(len(files[full]))
+				size = files[full].FileInfo().Size()
 			}
 			entries = append(entries, &dirEntry{
 				name:  name,

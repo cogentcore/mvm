@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 )
@@ -691,5 +692,41 @@ func TestCloseIdleConnections(t *testing.T) {
 	New(Options{Client: &http.Client{Transport: ct}}).CloseIdleConnections()
 	if !ct.closed {
 		t.Error("CloseIdleConnections did not reach the client transport")
+	}
+}
+
+// A file is decompressed when it is first read, by any number of goroutines.
+func TestReadLazily(t *testing.T) {
+	const content = "package a\n// some content\n"
+	zipBytes, err := buildZip("example.com/lazy", "v1.0.0", map[string]string{"a/a.go": content, "b/b.go": "package b\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := New(Options{Offline: true})
+	if err := f.Inject("example.com/lazy", "v1.0.0", zipBytes); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := f.ReadDir("example.com/lazy/a")
+	if err != nil || len(entries) != 1 {
+		t.Fatal(entries, err)
+	}
+	if fi, err := entries[0].Info(); err != nil || fi.Size() != int64(len(content)) {
+		t.Errorf("size is %d, want %d (%v)", fi.Size(), len(content), err)
+	}
+	files := f.modules["example.com/lazy"].files
+	if files["a/a.go"].data != nil {
+		t.Error("read before it was opened")
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if b, err := fs.ReadFile(f, "example.com/lazy/a/a.go"); err != nil || string(b) != content {
+				t.Errorf("got %q, %v", b, err)
+			}
+		})
+	}
+	wg.Wait()
+	if files["b/b.go"].data != nil {
+		t.Error("another file was read")
 	}
 }
