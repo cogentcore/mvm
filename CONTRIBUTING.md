@@ -75,9 +75,10 @@ go.mod instead.
 Mvm is a free and open-source project, and your feedback and
 contributions are needed and always welcome.
 
-[Pull requests](https://github.com/cogentcore/mvm/pulls) are welcome here.
-To report a bug or discuss a possible change first, start a thread in the
-[Cogent Core discussions](https://github.com/cogentcore/core/discussions).
+[Issues](https://github.com/cogentcore/mvm/issues) and
+[pull requests](https://github.com/cogentcore/mvm/pulls) for this fork are
+welcome here. Questions and discussions about mvm in general belong in the
+[upstream discussions](https://github.com/mvm-sh/mvm/discussions).
 
 To try the interpreter without a local checkout, the
 [mvm playground](https://mvm.sh/playground) runs it in the browser.

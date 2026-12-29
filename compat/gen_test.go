@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -108,6 +109,12 @@ func TestClassify(t *testing.T) {
 			tier: "gray", pass: 0, fail: 0,
 		},
 		{
+			name: "all tests skipped",
+			exit: 0,
+			out:  "=== RUN   TestA\n--- SKIP: TestA (0.00s)\nPASS\n",
+			tier: "gray", pass: 0, fail: 0,
+		},
+		{
 			name: "compile error",
 			exit: 1,
 			out:  `loading "example.com/broken": example.com/broken/x.go:3:1: undefined: Foo` + "\n",
@@ -172,6 +179,29 @@ func TestRatioColor(t *testing.T) {
 	for _, c := range cases {
 		if got := ratioColor(c.green, c.total); got != c.want {
 			t.Errorf("ratioColor(%d, %d) = %q, want %q", c.green, c.total, got, c.want)
+		}
+	}
+}
+
+func TestMatrixPage(t *testing.T) {
+	refs := []Pkg{
+		{Path: "fmt", Group: "stdlib", Tier: "green", Pass: 3, Total: 3},
+		{Path: "a.b/c", Group: "text", Tier: "yellow", Pass: 1, Fail: 1, Total: 2, ErrorClass: "tests-fail"},
+		{Path: "a.b/d", Group: "text", Tier: "gray"},
+	}
+	groups := fillGroups([]Group{
+		{Slug: "stdlib", Label: "Standard library"},
+		{Slug: "text", Label: "Text and i18n, etc"},
+	}, refs)
+	page := matrixPage(Matrix{GeneratedAt: "2026-12-29T10:00:00Z", Mvm: "abc", Go: "go1.27", Platform: "linux/arm64", Groups: groups, Packages: refs})
+	for _, want := range []string{
+		"(mvm abc, go1.27, linux/arm64, 2026-12-29)",
+		"| [Standard library](#standard-library) | 1 | 0 | 0 | 0 | 3/3 |\n",
+		"| [Text and i18n, etc](#text-and-i18n-etc) | 0 | 1 | 0 | 1 | 1/2 |\n",
+		"## Text and i18n, etc\n\n| Package | Result | Tests passing |\n|---|---|---|\n| a.b/c | 🟡 some pass (tests-fail) | 1/2 |\n| a.b/d | no tests |  |\n",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %q in:\n%s", want, page)
 		}
 	}
 }

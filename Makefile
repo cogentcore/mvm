@@ -56,8 +56,8 @@ compat:
 	$(COMPAT_RUNNER) -mvm ./mvm
 
 # Refresh the cross-language bench data (bench/bench.json) and the
-# <!-- bench:start --> block in README.md. Requires hyperfine, lua5.4,
-# lua5.1, and python3 in PATH. Hardware-dependent: commit the result only
+# <!-- bench:start --> block in README.md. Requires hyperfine, lua5.5,
+# and python3 in PATH. Hardware-dependent: commit the result only
 # from a stable bench machine.
 bench:
 	go build -o mvm .

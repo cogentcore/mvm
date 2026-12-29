@@ -71,8 +71,7 @@ type hyperfineOut struct {
 func main() {
 	var (
 		mvmBin     = flag.String("mvm", "./mvm", "path to mvm binary")
-		luaBin     = flag.String("lua5.4", "lua5.4", "path to lua 5.4 binary")
-		lua51Bin   = flag.String("lua5.1", "lua5.1", "path to lua 5.1 binary")
+		luaBin     = flag.String("lua5.5", "lua5.5", "path to lua 5.5 binary")
 		pyBin      = flag.String("python", "python3", "path to python3 binary")
 		out        = flag.String("o", "bench/bench.json", "output JSON path")
 		readmePath = flag.String("readme", "README.md", "path to README.md to refresh")
@@ -105,8 +104,7 @@ func main() {
 			description: "Eratosthenes sieve, N=10_000_000",
 			cmds: []cmd{
 				{"mvm", mvmAbs, []string{"run", "sieve.go"}},
-				{"lua5.4", *luaBin, []string{"sieve.lua"}},
-				{"lua5.1", *lua51Bin, []string{"sieve.lua"}},
+				{"lua5.5", *luaBin, []string{"sieve.lua"}},
 				{"python3", *pyBin, []string{"sieve.py"}},
 			},
 		},
@@ -115,8 +113,7 @@ func main() {
 			description: "Recursive fib(35)",
 			cmds: []cmd{
 				{"mvm", mvmAbs, []string{"run", "fib35.go"}},
-				{"lua5.4", *luaBin, []string{"fib35.lua"}},
-				{"lua5.1", *lua51Bin, []string{"fib35.lua"}},
+				{"lua5.5", *luaBin, []string{"fib35.lua"}},
 				{"python3", *pyBin, []string{"fib35.py"}},
 			},
 		},
@@ -220,9 +217,9 @@ func detectVersion(c cmd) string {
 	switch c.runtime {
 	case "mvm":
 		return strings.TrimSpace(mustRun("git", "rev-parse", "--short", "HEAD"))
-	case "lua5.4", "lua5.1":
+	case "lua5.5":
 		out, _ := exec.Command(c.bin, "-v").CombinedOutput()
-		// "Lua 5.4.8  Copyright ..." -> "5.4.8"
+		// "Lua 5.5.1  Copyright ..." -> "5.5.1"
 		fields := strings.Fields(string(out))
 		if len(fields) >= 2 {
 			return fields[1]
@@ -284,28 +281,21 @@ func updateReadme(path string, m matrix) error {
 	if !reReadme.Match(buf) {
 		return errors.New("markers <!-- bench:start --> / <!-- bench:end --> not found in README")
 	}
-	// Headline: sieve numbers, sorted ascending (best first).
-	var line string
+	// One line per workload, the fastest runtime first.
+	var lines []string
 	for _, b := range m.Benchmarks {
-		if b.Name != "sieve" {
-			continue
-		}
 		var parts []string
 		for _, r := range b.Results {
 			parts = append(parts, fmt.Sprintf("%s %.0f ms", r.Runtime, r.MeanMs))
 		}
-		line = "sieve(10M): " + strings.Join(parts, ", ")
-		break
-	}
-	if line == "" && len(m.Benchmarks) > 0 {
-		line = m.Benchmarks[0].Name + ": see bench.json"
+		lines = append(lines, "- "+b.Description+": "+strings.Join(parts, ", "))
 	}
 	date := m.GeneratedAt
 	if len(date) >= 10 {
 		date = date[:10]
 	}
-	block := fmt.Sprintf("<!-- bench:start -->\n%s (%s, %s).\nSee the full table at https://mvm.sh/bench.\n<!-- bench:end -->",
-		line, m.Platform, date)
+	block := fmt.Sprintf("<!-- bench:start -->\n%s\n\nMeasured on %s (%s), %s.\n<!-- bench:end -->",
+		strings.Join(lines, "\n"), m.CPU, m.Platform, date)
 	out := reReadme.ReplaceAllLiteralString(string(buf), block)
 	return os.WriteFile(path, []byte(out), 0o644) //nolint:gosec
 }

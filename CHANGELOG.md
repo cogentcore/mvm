@@ -6,6 +6,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The new packages, functions and methods of the Go 1.27 standard library,
+  generic methods, and `new(x)` of Go 1.26.
+- `mvm test` of a standard-library package runs its internal tests, with the
+  package interpreted from its source, instead of only its external ones, and
+  a test can run its test binary again.
+- The compatibility matrix is a page in this repository,
+  [compat/README.md](compat/README.md), with the results of this fork.
+
+### Fixed
+
+- The defers of interpreted functions run when `runtime.Goexit` ends a
+  goroutine, as `t.Skip` and `t.FailNow` do.
+- A `defer` in a long loop no longer overwrites other values.
+- A native function could be taken for an interpreted one that was at the same
+  address before, which called the wrong function at random.
+- A method with a value receiver, called on a nil pointer in an interface,
+  panics.
+- A method with a pointer receiver, called on an element of a slice of
+  numbers, changes the element instead of a copy.
+- The variable of a `range` over an integer has the type of the integer.
+- Integer constants that do not fit in 64 bits, or only as unsigned, have the
+  right value as a `float32` or `float64`.
+- Package variables are initialized in the right order when they depend on
+  methods, or are set by a comma-ok assignment.
+- A parameter can have the name of a generic function.
+- More type inference, for interfaces and functions with type parameters.
+- Conversions between strings and slices of named byte and rune types.
+- Struct types without a name are the same in the variables and functions of an
+  imported package.
+- `golang.org/x/sys` works on macOS, for terminals and memory mapping.
+
 ## [0.6.0] - 2026-12-29
 
 The first release of the Cogent Core fork, `github.com/cogentcore/mvm`. It

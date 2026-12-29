@@ -1,7 +1,7 @@
 # bench/
 
 Cross-language microbenchmark scripts.
-The numbers feed [mvm.sh/bench](https://mvm.sh/bench) via `bench.json`.
+The results are in `bench.json`, and summarized in the top-level README.
 
 ## Workloads
 
@@ -20,7 +20,7 @@ make bench
 ```
 
 The Makefile target builds `mvm`, runs each workload under
-`mvm`, `lua5.4`, `lua5.1`, and `python3` via [hyperfine][hf], writes
+`mvm`, `lua5.5`, and `python3` via [hyperfine][hf], writes
 `bench/bench.json`, and refreshes the `<!-- bench:start -->` block in
 the repo's top-level README.
 
@@ -34,7 +34,7 @@ Re-run on your own machine for an apples-to-apples comparison.
 
 ## Schema
 
-`bench.json` is loaded by [bench/index.html in the site repo][page]:
+`bench.json` has this form:
 
 ```json
 {
@@ -56,5 +56,3 @@ Re-run on your own machine for an apples-to-apples comparison.
   ]
 }
 ```
-
-[page]: https://github.com/cogentcore/mvm-sh.github.io/blob/main/bench/index.html
