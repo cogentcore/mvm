@@ -10,6 +10,7 @@ const (
 	freed   = "waits until the garbage collector frees values, which the interpreter keeps reachable"
 	allocs  = "testing.AllocsPerRun observes mvm interpreter allocations; native expects fewer"
 	tooLong = "too long under the interpreter"
+	logPos  = "compares the output of a test run: the native testing package has the positions and stack of the interpreter"
 )
 
 // Incompat lists per-package tests that mvm cannot pass for reasons rooted in
@@ -229,7 +230,12 @@ var Incompat = map[string]map[string]string{
 		"TestCountMallocs": "testing.AllocsPerRun observes mvm interpreter allocations; native expects 0-4",
 	},
 	"testing": {
-		"TestAllocsPerRun": "self-test of AllocsPerRun; mvm interpreter allocates more than the native expectation of 1",
+		"TestHelperRange":      logPos,
+		"TestMorePanic":        logPos,
+		"TestPanic":            logPos,
+		"TestTBHelper":         logPos,
+		"TestTBHelperParallel": logPos,
+		"TestAllocsPerRun":     "self-test of AllocsPerRun; mvm interpreter allocates more than the native expectation of 1",
 	},
 	"time": {
 		"TestLinkname":       "uses //go:linkname to reach private time funcs; mvm does not parse linkname directives",
@@ -242,10 +248,15 @@ var Incompat = map[string]map[string]string{
 		"TestPanicNil":           "depends on runtime/metrics + GODEBUG panicnil semantics not modeled by the bridge",
 		"TestIssue48807":         "float32(uint64) double-rounds via float64; mvm lacks direct uint64->float32 rounding (Go issue 48807)",
 	},
+	"encoding/gob": {
+		"TestLargeMap":   tooLong,
+		"TestLargeSlice": tooLong,
+	},
 	"runtime/debug": {
-		"TestPanicOnFault": "interpreted recover() cannot catch a SetPanicOnFault hardware fault: it surfaces as a raw Go panic from a reflect-driven store, caught by Run's recoverPanic, not routed through the interpreted defer/recover machinery",
-		"TestSetGCPercent": "asserts host GC-pacer NextGC thresholds and forced-GC timing; interpreted allocation does not drive the pacer like native code (flaky even natively, SkipFlaky #20076)",
-		"TestStack":        "debug.Stack reads the native goroutine stack; an interpreted method runs via reflect.MakeFunc, so frames show reflect/VM internals instead of the runtime/debug_test source the test greps for",
+		"TestSetCrashOutput": "checks the crash output of the Go runtime, which has the stack of the interpreter and not that of the test",
+		"TestPanicOnFault":   "interpreted recover() cannot catch a SetPanicOnFault hardware fault: it surfaces as a raw Go panic from a reflect-driven store, caught by Run's recoverPanic, not routed through the interpreted defer/recover machinery",
+		"TestSetGCPercent":   "asserts host GC-pacer NextGC thresholds and forced-GC timing; interpreted allocation does not drive the pacer like native code (flaky even natively, SkipFlaky #20076)",
+		"TestStack":          "debug.Stack reads the native goroutine stack; an interpreted method runs via reflect.MakeFunc, so frames show reflect/VM internals instead of the runtime/debug_test source the test greps for",
 	},
 
 	"github.com/cespare/xxhash/v2": {
@@ -505,6 +516,19 @@ var Incompat = map[string]map[string]string{
 		"TestRegisteredFunctions/ExecContext_with_context_expiring":  "too long under the interpreter",
 		"TestPreUpdateHook": "OOM under the interpreter",
 		"TestVFS":           "not available under the interpreter",
+	},
+	"encoding/xml": {
+		"TestCVE202230633": tooLong,
+	},
+	"go/parser": {
+		"TestParseDepthLimit": tooLong,
+	},
+	"testing/synctest": {
+		"TestError":        logPos,
+		"TestFatal":        logPos,
+		"TestHelper":       logPos,
+		"TestVerboseError": logPos,
+		"TestVerboseSkip":  logPos,
 	},
 }
 
